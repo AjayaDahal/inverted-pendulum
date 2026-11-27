@@ -145,7 +145,8 @@ LPD3806 = dict(d=38.0, length=35.5, shaft=6.0, shaft_len=13.0, boss_d=20.0, boss
 COUPLER = dict(y0=Y_SHAFT_END - 8.0, y1=Y_TOWER - 1.0, r=9.0)
 
 # ---------------------------------------------------------------- limit switches, cables, electronics
-ENDSTOP = dict(pcb=(40.0, 16.0, 1.6), hole_dx=19.0, sw=(12.8, 5.8, 6.5), lever=14.0)
+ENDSTOP = dict(pcb=(20.25, 19.83, 1.6), hole_dy=14.37, hole_x_off=3.2,
+               sw=(12.8, 5.8, 6.5), sw_overhang=2.0, lever=5.5)
 Y_SWITCH = 20.0                          # on the top end bar, inboard of the SK8 (y 36..78)
 TRAY = dict(x=150.0, y=110.0, t=3.0)
 

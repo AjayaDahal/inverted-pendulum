@@ -397,23 +397,33 @@ def rod_bumper():
 
 
 def switch_mount():
-    """Block on the top end bar (+x first; M5 into a T-nut in the bar's top slot) holding the
-    endstop board level with the carriage plate, roller towards the cart."""
+    """Stationary -x origin limit-switch block on top_bar_m (M5 + T-nut, keyed in top slot) for the
+    owner's 20.25 x 19.83 mm endstop PCB (14.37 mm hole pitch, +/-3 mm X-trim slots, open-ended
+    solder-pin relief slot, M5 head clearance below JST pins)."""
     import vitamins as V
     g = V.endstop_geometry(1)
     e = P.ENDSTOP
-    x0, x1 = g["x_pcb"][0] + 1.0, g["x_pcb"][1] - 1.0
-    y0, y1 = P.Y_SWITCH - 10.0, P.Y_SWITCH + 10.0
+    L = P.LAYER
+    x0, x1 = -342.5, -316.5
+    y0, y1 = P.Y_SWITCH - 13.0, P.Y_SWITCH + 13.0
     zt = g["z0"]
-    blk = box(max(x0, P.X_BAR_IN - 4.0), x1, y0, y1, P.FRAME_H, zt)
+    blk = box(x0, x1, y0, y1, P.FRAME_H, zt)
     # key in the bar's top slot: square to the bar, cannot turn on its one bolt
-    blk += box(P.X_END - (P.SLOT - 0.4) / 2, P.X_END + (P.SLOT - 0.4) / 2, y0, y1, P.FRAME_H - 1.5, P.FRAME_H + 0.01)
-    blk -= cyl_z(P.D_M5 / 2, P.X_END, P.Y_SWITCH, P.FRAME_H - 1, zt + 1)
-    blk -= cyl_z(P.HEAD["M5"][0] / 2 + 0.6, P.X_END, P.Y_SWITCH, P.FRAME_H + 6.0, zt + 1)
-    xc = (g["x_pcb"][0] + g["x_pcb"][1]) / 2
-    for sx in (-1, 1):
-        xh = xc + sx * e["hole_dx"] / 2
-        blk -= slot_z(P.D_M3_TAP / 2, xh - 1.0, P.Y_SWITCH, xh + 1.0, P.Y_SWITCH, zt - 10.0, zt + 1)
+    blk += box(-P.X_END - (P.SLOT - 0.4) / 2, -P.X_END + (P.SLOT - 0.4) / 2, y0, y1, P.FRAME_H - 1.5, P.FRAME_H + 0.05)
+    # M5 bolt hole + deep counterbore (prints upside down on zt; two 0.2 mm bridge steps avoid mid-air wall holes)
+    r5 = P.D_M5 / 2
+    rc = P.HEAD["M5"][0] / 2 + 0.6
+    z_step = zt - math.floor((zt - (P.FRAME_H + 6.0)) / L + 1e-6) * L
+    blk -= cyl_z(rc, -P.X_END, P.Y_SWITCH, z_step, zt + 1.0)
+    blk -= box(-P.X_END - rc, -P.X_END + rc, P.Y_SWITCH - r5, P.Y_SWITCH + r5, z_step - L, z_step + 0.02)
+    blk -= box(-P.X_END - r5, -P.X_END + r5, P.Y_SWITCH - r5, P.Y_SWITCH + r5, z_step - 2 * L, z_step - L + 0.02)
+    blk -= cyl_z(r5, -P.X_END, P.Y_SWITCH, P.FRAME_H - 2.0, z_step - 2 * L + 0.02)
+    # open-ended solder-pin relief slot for microswitch legs (separated from M5 bore by solid rib)
+    blk -= box(-324.0, x1 + 1.0, P.Y_SWITCH - 6.0, P.Y_SWITCH + 6.0, zt - 2.4, zt + 1.0)
+    xh = -g["x_pcb"][1] + e["hole_x_off"]
+    for sy in (-1, 1):
+        yh = P.Y_SWITCH + sy * e["hole_dy"] / 2
+        blk -= slot_z(P.D_M3_TAP / 2, xh - 3.0, yh, xh + 3.0, yh, zt - 10.5, zt + 1.0)
     return blk
 
 
@@ -610,8 +620,8 @@ PARTS = {
     "rod_bumper": dict(fn=rod_bumper, material=PETG, group="frame",
                        copies=[I4, _rx180_about(0.0, P.Z_ROD), _ry180_about(0.0, P.Z_ROD), _rz180_about(0.0, 0.0)],
                        print=[("y", 90)], role="rod collar: hard stop for the SC8UU blocks"),
-    "switch_mount": dict(fn=switch_mount, material=PLA, group="frame", copies=[I4, _rz180_about(0.0, P.Y_SWITCH)],
-                         print=[("x", 180)], role="limit-switch block on each top end bar"),
+    "switch_mount": dict(fn=switch_mount, material=PLA, group="frame", copies=[I4],
+                         print=[("x", 180)], role="origin limit-switch block on the -x top end bar (20.25 x 19.83 mm PCB)"),
     "pendulum_hub": dict(fn=pendulum_hub, material=PETG, group="pendulum", copies=[I4], print=[("x", -90)],
                          role="pendulum hub: clamps the shaft, holds the arm"),
     "pivot_shaft": dict(fn=pivot_shaft, material=PLA, group="pendulum", copies=[I4], print=[],

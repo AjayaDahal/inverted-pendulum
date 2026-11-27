@@ -46,5 +46,5 @@ static const int CFG_COUNTS_ENCODER = 2400;     // 600 P/R: both edges of both c
 static const float CFG_PIVOT_GOAL = 0.0005f;    // N m: the f test's goal for the pivot's friction
 static const float CFG_PIVOT_MAX = 0.0025f;     // N m: the swing-up is checked up to this
 static const float CFG_HUNT_MNM[7] = {0.0f, 0.25f, 0.5f, 1.0f, 1.5f, 2.0f, 2.5f};  // balanced, the pendulum hunts (sim.py) at this pivot friction, mN m:
-static const float CFG_HUNT_DEG[7] = {0.16f, 0.13f, 0.1f, 0.92f, 2.18f, 3.18f, 4.06f};  // deg peak to peak
-static const float CFG_HUNT_MM[7] = {2.3f, 2.2f, 2.0f, 15.3f, 41.5f, 62.8f, 87.2f};  // cart mm peak to peak
+static const float CFG_HUNT_DEG[7] = {0.16f, 0.17f, 0.11f, 0.94f, 2.21f, 3.19f, 4.06f};  // deg peak to peak
+static const float CFG_HUNT_MM[7] = {2.3f, 4.0f, 2.5f, 17.8f, 41.8f, 64.6f, 86.0f};  // cart mm peak to peak

@@ -31,8 +31,8 @@ static const uint8_t PIN_ENC_A = 2, PIN_ENC_B = 3;
 // ---------------------------------------------------------------- your machine
 #define DIR_HIGH_MOVES_PLUS true  // homing tells you when this must be false
 #define ANGLE_SIGN 1              // the d test tells you when this must be -1
-#define USE_ENCODER 0             // 1: the 600 P/R encoder instead of the AS5600
-#define SINGLE_SWITCH 0           // 1: one origin switch on PIN_SW_MINUS (-x); +x guarded by step counter (CFG_X_SOFT)
+#define USE_ENCODER 1             // 1: the 600 P/R encoder instead of the AS5600
+#define SINGLE_SWITCH 1           // 1: one origin switch on PIN_SW_MINUS (-x); +x guarded by step counter (CFG_X_SOFT)
 #define SINGLE_SWITCH_ACTIVE_HIGH true  // true: NC to GND (open = pressed); flip false if `i` reads inverted
 #define I2C_HZ 400000             // 100000 if the sensor lead is longer than about 30 cm
 
@@ -138,6 +138,20 @@ static bool home() {
   stepper->enableOutputs();
   stepper->setAcceleration(steps(0.5f));
   stepper->setSpeedInHz(steps(CFG_HOME_SPEED));
+#if SINGLE_SWITCH
+  Serial.println(F("homing -x (send s to abort)"));
+  stepper->move(-steps(2.0f * CFG_X_SWITCH + 0.02f));
+  while (!swMinus()) {
+    if (Serial.available()) {
+      Serial.read();
+      stepper->forceStop();
+      return fault(F("homing aborted"));
+    }
+    if (!stepper->isRunning()) {
+      return fault(F("homing reached max travel without switch"));
+    }
+  }
+#else
   stepper->runBackward();
   uint32_t t0 = millis();
   while (!swMinus()) {
@@ -150,6 +164,7 @@ static bool home() {
       return fault(F("homing found no switch in 20 s"));
     }
   }
+#endif
   stepper->forceStopAndNewPosition(-steps(CFG_X_SWITCH));
   delay(30);
   stepper->moveTo(-steps(CFG_X_SWITCH - CFG_HOME_BACKOFF), true);

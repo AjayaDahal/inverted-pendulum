@@ -163,18 +163,19 @@ def nema17():
 
 # ---------------------------------------------------------------- switches and electronics
 def endstop_geometry(x_sign):
-    """Where the endstop board sits: its inboard end, the switch body, the lever's tip (x values
-    for the +x end; mirror for -x). The roller meets the plate's end face at X_SWITCH."""
+    """Where the single -x origin endstop board sits (x values for +x ref; mirror by x_sign = -1).
+    Measured 20.25 x 19.83 mm PCB: lever clicks at X_SWITCH; switch body stays 1.55 mm outboard of plate at X_STOP."""
     e = P.ENDSTOP
-    x_body = P.X_STOP + P.PLATE_X + 2.0          # switch body 2 mm beyond the plate at the stop
-    x_tip = P.X_SWITCH + P.PLATE_X               # roller contact
-    z0 = P.Z_PLATE0 - 4.0                        # PCB underside
-    return dict(x_pcb=(x_body - 1.0, x_body - 1.0 + e["pcb"][0]), x_body=(x_body, x_body + e["sw"][0]),
+    x_body = P.X_STOP + P.PLATE_X + 1.55          # switch body 1.55 mm beyond plate at hard stop
+    x_pcb0 = x_body + e["sw_overhang"]            # PCB inboard edge (switch body overhangs PCB ~2.0 mm)
+    x_tip = P.X_SWITCH + P.PLATE_X                # flat lever contact at -X_SWITCH
+    z0 = P.Z_PLATE0 - 2.5                         # 347.5: PCB underside below carriage_plate (350..358)
+    return dict(x_pcb=(x_pcb0, x_pcb0 + e["pcb"][0]), x_body=(x_body, x_body + e["sw"][0]),
                 x_tip=x_tip, z0=z0, z_lever=z0 + e["pcb"][2] + e["sw"][2])
 
 
 def endstop(x_sign):
-    """Mechanical endstop board lying on its switch mount, lever towards the cart."""
+    """Mechanical endstop board (20.25 x 19.83 mm, JST-XH outboard, straight lever toward cart)."""
     e = P.ENDSTOP
     g = endstop_geometry(x_sign)
     t = e["pcb"][2]
@@ -186,10 +187,9 @@ def endstop(x_sign):
 
     pcb = bx(*g["x_pcb"], y0, y1, g["z0"], g["z0"] + t)
     sw = bx(*g["x_body"], P.Y_SWITCH - e["sw"][1] / 2, P.Y_SWITCH + e["sw"][1] / 2, g["z0"] + t, g["z_lever"])
-    lever = bx(g["x_tip"], g["x_body"][1] - 1.5, P.Y_SWITCH - 2, P.Y_SWITCH + 2, g["z_lever"], g["z_lever"] + 0.6)
-    roller = cyl_y(1.6, x_sign * (g["x_tip"] + 1.6), g["z_lever"] - 1.0, P.Y_SWITCH - 2, P.Y_SWITCH + 2)
-    plug = bx(g["x_pcb"][1] - 9.0, g["x_pcb"][1] - 1.0, P.Y_SWITCH - 5, P.Y_SWITCH + 5, g["z0"] + t, g["z0"] + t + 6)
-    return pcb + sw + lever + roller + plug
+    lever = bx(g["x_tip"], g["x_body"][1] - 1.5, P.Y_SWITCH - 2, P.Y_SWITCH + 2, g["z_lever"] - 2.8, g["z_lever"])
+    plug = bx(g["x_pcb"][1] - 6.5, g["x_pcb"][1] + 1.5, P.Y_SWITCH - 5.25, P.Y_SWITCH + 5.25, g["z0"] + t, g["z0"] + t + 6.2)
+    return pcb + sw + lever + plug
 
 
 def tray_boards():
@@ -272,8 +272,7 @@ def items(belt=True):
     out.append(("as5600", as5600_board(), "cart", "#5b2a86", "AS5600 magnetic encoder board"))
     out.append(("lpd3806", lpd3806(), "cart_opt", DARK, "optional: 600 P/R optical encoder"))
     out.append(("nema17", nema17(), "frame", BLACK, "NEMA 17 stepper"))
-    for sx in (-1, 1):
-        out.append((f"endstop_{'mp'[sx > 0]}", endstop(sx), "frame", "#b8202a", "mechanical endstop"))
+    out.append(("endstop_m", endstop(-1), "frame", "#1e293b", "origin mechanical endstop (-x)"))
     for n, s, c, lab in tray_boards():
         out.append((n, s, "frame", c, lab))
     if belt:

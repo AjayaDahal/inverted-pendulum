@@ -34,13 +34,13 @@ Only the parts you still need, both materials in one project: `3mf/to_print_kobr
 |---|---|---|---|---|---|---|
 | 1 | `petg_1_belt_drive` | PETG | motor_mount, idler_mount, clamp_jaw, 2 x idler_slider, idler_sleeve, 4 x rod_bumper, 3 x cable_clip (motor mount, idler mount and sliders, belt jaw, bumpers, clips) | 154 g | 6.1 h | to print |
 | 2 | `petg_2_pulleys_pivot` | PETG | motor_pulley, idler_pulley, 2 x pulley_flange, pendulum_hub, magnet_cap (both pulleys and their front flanges, pendulum hub, magnet cap) | 80 g | 3.5 h | to print |
-| 3 | `pla_1_carriage_plate` | PLA | carriage_plate (carriage plate) | 107 g | 4.3 h | to print |
-| 4 | `pla_2_bridge_clamp_tray` | PLA | pivot_bridge, belt_clamp, electronics_tray, 2 x switch_mount, as5600_mount (pivot bridge, belt clamp, electronics tray, switch blocks, AS5600 adapter) | 221 g | 8.8 h | to print |
+| 3 | `pla_1_carriage_plate` | PLA | carriage_plate (carriage plate) | 110 g | 4.3 h | to print |
+| 4 | `pla_2_bridge_clamp_tray` | PLA | pivot_bridge, belt_clamp, electronics_tray, switch_mount, as5600_mount (pivot bridge, belt clamp, electronics tray, switch blocks, AS5600 adapter) | 210 g | 8.2 h | to print |
 | 5 | `pla_3_arm` | PLA | pendulum_arm, pendulum_tip (pendulum arm (diagonal) and tip cap) | 41 g | 1.7 h | to print |
 | 6 | `pla_4_pivot_shaft` | PLA | pivot_shaft () | 7 g | 0.2 h | to print |
 | 7 | `petg_3_option_encoder` | PETG | coupler (only for a 600 P/R optical encoder instead of the AS5600) | 5 g | 0.3 h | optional |
 
-**Totals** (without the optional encoder coupler): PLA 376 g, 15.1 h; PETG 234 g, 9.6 h; 24.8 h in all.
+**Totals** (without the optional encoder coupler): PLA 367 g, 14.4 h; PETG 234 g, 9.6 h; 24.1 h in all.
 
 ## Reminders for print time
 

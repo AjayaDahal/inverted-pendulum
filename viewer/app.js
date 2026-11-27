@@ -173,46 +173,6 @@ const plateLabels = [];
   }));
 }
 
-// Stationary -x origin switch mount (20.25 x 19.83 mm PCB, lazy-loaded)
-const originSwitchG = new THREE.Group(); originSwitchG.visible = false; frameG.add(originSwitchG);
-let originSwLoaded = null;
-function loadOriginSwitch() {
-  if (originSwLoaded) return originSwLoaded;
-  originSwLoaded = (async () => {
-    const m = new THREE.Mesh(await geo('../fixes/origin_switch_mount.stl'), mat('#14b8a6'));
-    m.rotation.x = Math.PI;
-    m.position.set(-327.5, 20.0, 347.5);
-    m.userData = {
-      name: 'origin_switch_mount',
-      label: 'origin switch mount (-x, 20.25×19.83 mm, 14.37 mm pitch)',
-      material: 'petg',
-      grams: 13.0,
-      minutes: 33,
-    };
-    originSwitchG.add(m);
-    pickable.push(m);
-
-    const parts = [
-      { size: [20.25, 19.83, 1.6], pos: [-324.925, 20.0, 348.3], col: '#1e293b', metal: false,
-        name: 'origin_switch_pcb', label: 'origin switch PCB (20.25 × 19.83 mm, 14.37 mm holes)' },
-      { size: [13.3, 5.8, 6.5], pos: [-320.95, 20.0, 352.35], col: '#26282b', metal: false,
-        name: 'origin_switch_body', label: 'microswitch body (lever toward carriage)' },
-      { size: [8.0, 10.5, 6.2], pos: [-332.55, 20.0, 352.2], col: '#e2e8f0', metal: false,
-        name: 'origin_switch_jst', label: 'JST-XH 3-pin plug (outboard -x)' },
-      { size: [9.0, 4.0, 2.8], pos: [-313.3, 20.0, 353.5], col: '#cbd5e1', metal: true,
-        name: 'origin_switch_lever', label: 'flat hinge lever (trips at x = -234.25 mm)' },
-    ];
-    for (const pt of parts) {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(...pt.size), mat(pt.col, pt.metal));
-      mesh.position.set(...pt.pos);
-      mesh.userData = { name: pt.name, label: pt.label };
-      originSwitchG.add(mesh);
-      pickable.push(mesh);
-    }
-  })();
-  return originSwLoaded;
-}
-
 // 3-D Copper-Tape PCB & 2-Stage Slitting Jig (lazy-loaded)
 const pcbG = new THREE.Group(); pcbG.visible = false; root.add(pcbG);
 const pcbPivot = new THREE.Group(); pcbPivot.position.set(-55, 0, 2.0); pcbG.add(pcbPivot);
@@ -244,7 +204,7 @@ function loadPCB() {
 const S = {
   x: 0, t: 0, burst: 0, burstTo: 0, play: false, playT: 0,
   labels: false, xray: false, section: false, v0: false,
-  plates: false, plateOnly: null, pcb: false, singleSw: !capture,
+  plates: false, plateOnly: null, pcb: false,
   pcbFlip: 0, pcbFlipTo: 0, jigExplode: 1, jigExplodeTo: 1,
   selected: null,
 };
@@ -258,7 +218,7 @@ const VIEWS = {
   top: { name: 'Top', dir: V(0, -0.001, 1), up: V(0, 1, 0), c: V(0, -10, 200), r: 420 * SC },
   belt: { name: 'Belt Plane Cut', dir: V(0, -1, 0.02), c: V(0, 0, 255), r: 360 * SC },
   motor: { name: 'Motor End', dir: V(-0.62, -0.62, 0.48), c: V(L.x_motor + 8, 10, L.z_pulley + 12), r: 95 },
-  originSw: { name: 'Origin Switch (-x)', dir: V(-0.58, -0.68, 0.48), c: V(-322, 20, 348), r: 62 },
+  originSw: { name: 'Origin Switch (-x)', dir: V(-0.58, -0.68, 0.48), c: V(-325, 20, 348), r: 62 },
   idler: { name: 'Idler End', dir: V(0.62, -0.62, 0.48), c: V(L.x_idler - 2, 0, L.z_pulley + 12), r: 90 },
   cart: { name: 'Carriage', dir: V(0.55, -0.72, 0.5), c: V(0, YP + 58, 320), r: 175 },
   sensor: { name: 'Sensor Tower', dir: V(0.75, 0.45, 0.42), c: V(0, L.y_pivot[1] + 5.5, L.z_shaft), r: 62 },
@@ -371,7 +331,7 @@ const LABELS = {
   carriage_plate: 'carriage plate', pivot_bridge: 'pivot bridge + tower', belt_clamp: 'belt clamp',
   clamp_jaw: 'belt jaw', motor_mount: 'motor mount', motor_pulley: 'motor pulley', idler_mount: 'idler mount',
   idler_pulley: 'idler', pendulum_hub: 'hub', pendulum_arm: 'pendulum arm', pendulum_tip: 'tip cap', kp08_front: 'KP08',
-  nema17: 'NEMA 17', belt: 'HTD belt', as5600: 'AS5600', switch_mount_1: 'limit switch', origin_switch_mount: 'origin switch (-x)',
+  nema17: 'NEMA 17', belt: 'HTD belt', as5600: 'AS5600', switch_mount: 'origin switch (-x)',
   rod_bumper_1: 'bumper', electronics_tray: 'electronics tray', sc8uu_pf: 'SC8UU', rod_f: '8 mm rod'
 };
 function labelList() {
@@ -467,7 +427,6 @@ const RENDERS = [
   ['../renders/05_belt_plane_cut.png', 'Belt plane cut (y = 0)'],
   ['../renders/00_v0_vs_v1.png', 'As-built (v0) vs Redesigned (v1)'],
   ['../renders/11_labelled.png', 'Labelled 3-D assembly'],
-  ['../fixes/origin_switch_mount_render.png', 'Origin switch mount (-x, 20.25×19.83 mm PCB)'],
 ];
 RENDERS.forEach(([src, title]) => {
   const b = document.createElement('button'); b.type = 'button'; b.className = 'item-btn';
@@ -629,21 +588,6 @@ $('opt').onchange = e => {
     if (['magnet_cap', 'magnet', 'as5600', 'as5600_mount'].includes(m.userData.name)) m.visible = !on;
   }
 };
-async function applySingleSwitch(on) {
-  S.singleSw = on;
-  $('single-sw').checked = on;
-  if (on) await loadOriginSwitch();
-  originSwitchG.visible = on;
-  const stockSw = new Set(['switch_mount_1', 'switch_mount_2', 'endstop_m', 'endstop_p']);
-  for (const m of pickable) {
-    if (stockSw.has(m.userData.name)) m.visible = !on;
-  }
-  const stockBolts = new Set(['switch_bolt_1', 'switch_bolt_2', 'endstop_screw_l_1', 'endstop_screw_r_1', 'endstop_screw_l_2', 'endstop_screw_r_2']);
-  for (const bg of boltG.frame.children) {
-    if (bg.userData && stockBolts.has(bg.userData.name)) bg.visible = !on;
-  }
-}
-$('single-sw').onchange = e => applySingleSwitch(e.target.checked);
 $('v0').onchange = e => { S.v0 = e.target.checked; S.plates = S.pcb = false; showMode(); frameView(VIEWS.iso, camera.aspect); };
 
 async function togglePCB(forceOn) {
@@ -657,12 +601,10 @@ $('pcb-toggle').onclick = () => togglePCB();
 $('pcb-flip').onclick = () => { S.pcbFlipTo = S.pcbFlipTo ? 0 : 1; $('pcb-flip').classList.toggle('active', !!S.pcbFlipTo); };
 $('jig-explode').onclick = () => { S.jigExplodeTo = S.jigExplodeTo ? 0 : 1; $('jig-explode').classList.toggle('active', !!S.jigExplodeTo); };
 $('pcb-guide-btn').onclick = openGuide;
-$('origin-sw-render').onclick = () => showMediaImg('../fixes/origin_switch_mount_render.png', 'Stationary -x Origin Switch Mount (20.25 × 19.83 mm, 14.37 mm pitch)');
 
 $('reset').onclick = () => {
   S.v0 = S.plates = S.pcb = S.labels = S.xray = S.section = S.play = false;
   S.plateOnly = null; S.burst = S.burstTo = 0;
-  applySingleSwitch(true);
   $('explode').value = 0; $('explode-val').textContent = '0%';
   $('xray').checked = $('section').checked = $('v0').checked = false;
   $('play').classList.remove('active');
@@ -719,7 +661,6 @@ function still() {
 }
 function resetCap() {
   S.v0 = S.plates = S.pcb = S.labels = S.xray = S.section = false;
-  applySingleSwitch(false);
   S.burst = S.burstTo = 0; applyBurst(); applyLook(); showMode(); setPose(0, 0);
 }
 async function shot(name, fn) { resetCap(); fn(); await post(`/__capture__/${name}.png`, await still()); }
@@ -757,7 +698,6 @@ if (capture) {
   await movie('anim_burst', 30, 70, f => { const k = f < 0.5 ? f * 2 : 2 - f * 2; S.burst = k * k * (3 - 2 * k); applyBurst(); frameView({ ...VIEWS.iso, r: 560 * SC }, A); });
   await fetch('/__done__', { method: 'POST' });
 } else {
-  await applySingleSwitch(true);
   if (qs.get('pcb') === '1') { openTab('pcb'); togglePCB(true); }
   else if (qs.get('pcb') === 'guide') { openTab('pcb'); togglePCB(true); openGuide(); }
   const clock = new THREE.Clock();

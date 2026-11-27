@@ -33,7 +33,7 @@ PLATES = {
     "petg_2_pulleys_pivot": [("motor_pulley", 1), ("idler_pulley", 1), ("pulley_flange", 2), ("pendulum_hub", 1),
                              ("magnet_cap", 1)],
     "pla_1_carriage_plate": [("carriage_plate", 1)],
-    "pla_2_bridge_clamp_tray": [("pivot_bridge", 1), ("belt_clamp", 1), ("electronics_tray", 1), ("switch_mount", 2),
+    "pla_2_bridge_clamp_tray": [("pivot_bridge", 1), ("belt_clamp", 1), ("electronics_tray", 1), ("switch_mount", 1),
                                 ("as5600_mount", 1)],
     "pla_3_arm": [("pendulum_arm", 1), ("pendulum_tip", 1)],
     "pla_4_pivot_shaft": [("pivot_shaft", 1)],

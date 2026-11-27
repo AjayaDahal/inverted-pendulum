@@ -37,7 +37,7 @@ def burst(name, M):
     if name.startswith("rod_bumper"):
         return [float(np.sign(t[0]) or 1) * 40, 0, 0]
     if name.startswith(("switch_mount", "endstop")):
-        return [float(np.sign(t[0]) or 1) * 50, 0, 50]
+        return [-50, 0, 50]
     if name.startswith("cable_clip"):
         return [0, 35, 25]
     return [0, 0, 0]

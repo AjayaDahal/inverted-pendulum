@@ -26,10 +26,10 @@ from make_print_ready import PARTS
 
 PATH = os.path.join(G.ROOT, "3mf", "to_print_kobra_s1.3mf")
 
-SENSOR = "as5600"                       # or "encoder": the coupler instead of the magnet cap and AS5600 adapter
+SENSOR = "encoder"                      # or "as5600": the coupler for the owner's 600 P/R optical encoder
 SENSOR_PARTS = {"as5600": ("magnet_cap", "as5600_mount"), "encoder": ("coupler",)}
-# parts already printed and kept, with how many: all of them but the shaft, printed and fitted (2026-11-17)
-HAVE = {n: s["qty"] for n, s in PARTS.items() if n != "pivot_shaft"}
+# parts already printed and fitted; only the new -x origin switch mount remains to print
+HAVE = {n: s["qty"] for n, s in PARTS.items() if n != "switch_mount"}
 # The owner's own idler pulley (20-tooth 8M, two flanges; photos of 2026-11-08) can replace these if
 # it measures at most 25.5 mm over its flanges and its bore is drilled out to 8.5 mm for the sleeve.
 MAYBE = {"idler_pulley": 1, "pulley_flange": 1}

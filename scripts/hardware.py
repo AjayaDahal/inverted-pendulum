@@ -85,13 +85,14 @@ def bolts():
                        note="M3 x 12 + nut: clamps the collar")], S.PARTS["rod_bumper"]["copies"])
     import vitamins as V
     g = V.endstop_geometry(1)
-    xc = (g["x_pcb"][0] + g["x_pcb"][1]) / 2
-    sw = [_b("switch_bolt", "M5", 12, (P.X_END, P.Y_SWITCH, P.FRAME_H + 6.0), (0, 0, -1), "frame", "switch_mount", 6.0,
-             tnut=True, note="M5 x 12 into a T-nut in the bar's top slot")]
-    for sx in (-1, 1):
-        sw.append(_b(f"endstop_screw_{'lr'[sx > 0]}", "M3", 8, (xc + sx * P.ENDSTOP["hole_dx"] / 2, P.Y_SWITCH,
-                                                                g["z0"] + P.ENDSTOP["pcb"][2]), (0, 0, -1), "frame",
-                     "switch_mount", P.ENDSTOP["pcb"][2], into="switch_mount", note="M3 x 8 self-tapped into the block"))
+    xh = -g["x_pcb"][1] + P.ENDSTOP["hole_x_off"]
+    sw = [_b("switch_bolt", "M5", 12, (-P.X_END, P.Y_SWITCH, P.FRAME_H + 6.0), (0, 0, -1), "frame", "switch_mount", 6.0,
+             tnut=True, note="M5 x 12 into a T-nut in the -x bar's top slot")]
+    for sy in (-1, 1):
+        sw.append(_b(f"endstop_screw_{'fb'[sy > 0]}", "M3", 8,
+                     (xh, P.Y_SWITCH + sy * P.ENDSTOP["hole_dy"] / 2, g["z0"] + P.ENDSTOP["pcb"][2]),
+                     (0, 0, -1), "frame", "switch_mount", P.ENDSTOP["pcb"][2], into="switch_mount",
+                     note="M3 x 8 self-tapped into the origin switch block"))
     out += _copies(sw, S.PARTS["switch_mount"]["copies"])
     y0, y1 = P.Y_HUB
     out.append(_b("hub_pinch", "M3", 20, (-7.0, (y0 + y1) / 2, P.Z_SHAFT - 9.0), (1, 0, 0), "pendulum", "pendulum_hub",

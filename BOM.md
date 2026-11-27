@@ -7,7 +7,7 @@ print times are in [`tracker.md`](tracker.md); where each part goes, in [`DESIGN
 
 ## Printed parts
 
-22 part files, 30 pieces, on 7 plates (`coupler` only with the optical encoder).
+22 part files, 29 pieces, on 7 plates (`coupler` only with the optical encoder).
 
 | Part | Qty | Material | Plate | What it does |
 |---|---|---|---|---|
@@ -24,7 +24,7 @@ print times are in [`tracker.md`](tracker.md); where each part goes, in [`DESIGN
 | `idler_slider` | 2 | PETG | 1 `petg_1_belt_drive` | axle slider: tension screw pulls it out, flange locks it |
 | `idler_sleeve` | 1 | PETG | 1 `petg_1_belt_drive` | sleeve the idler turns on |
 | `rod_bumper` | 4 | PETG | 1 `petg_1_belt_drive` | rod collar: hard stop for the SC8UU blocks |
-| `switch_mount` | 2 | PLA | 4 `pla_2_bridge_clamp_tray` | limit-switch block on each top end bar |
+| `switch_mount` | 1 | PLA | 4 `pla_2_bridge_clamp_tray` | origin limit-switch block on the -x top end bar (20.25 x 19.83 mm PCB) |
 | `pendulum_hub` | 1 | PETG | 2 `petg_2_pulleys_pivot` | pendulum hub: clamps the shaft, holds the arm |
 | `pivot_shaft` | 1 | PLA | 6 `pla_4_pivot_shaft` | pivot shaft, 115 mm: through both KP08s, the hub on its front end, the magnet cap on its back end (the set screws on its flat) |
 | `pendulum_arm` | 1 | PLA | 5 `pla_3_arm` | pendulum arm, 300 mm from the pivot to the tip |
@@ -47,18 +47,18 @@ print times are in [`tracker.md`](tracker.md); where each part goes, in [`DESIGN
 | AS5600 magnetic encoder board | 1 | corner holes 18-26 mm apart |
 | optional: 600 P/R optical encoder | 1 | instead of the AS5600: 38 mm body, 6 mm shaft, M3 on a 28-32 mm circle |
 | NEMA 17 stepper | 1 | 0.40 N m holding or more (17HS4401 class), 1/16 microstepping |
-| mechanical endstop | 2 | lever switch on a 40 x 16 mm board, holes 19 mm apart; wired normally closed |
+| origin mechanical endstop (-x) | 1 |  |
 | stepper driver carrier (A4988 / DRV8825) | 1 | step/dir driver set to 1.5 A, with its heatsink |
 | controller (Arduino Uno / Nano or ESP32) | 1 | runs firmware/pendulum (FastAccelStepper: not an STM32) |
 | HTD 8M belt, 20 mm wide | 1 | yours: a closed loop of 175 teeth (1400 mm, your count; the tensioner takes 1380-1420) |
 
 ## Fasteners
 
-110 pieces, each checked by the gate for length against what it clamps (`scripts/hardware.py`, check `bolts`).
+106 pieces, each checked by the gate for length against what it clamps (`scripts/hardware.py`, check `bolts`).
 
 | Fastener | Qty | Where |
 |---|---|---|
-| M3 x 8 | 9 | `motor_mount`, `switch_mount`, `magnet_cap` |
+| M3 x 8 | 7 | `motor_mount`, `switch_mount`, `magnet_cap` |
 | M3 x 12 | 11 | `clamp_jaw`, `motor_pulley`, `rod_bumper`, `as5600_mount` |
 | M3 x 16 | 4 | `belt_clamp` |
 | M3 x 20 | 4 | `pendulum_hub`, `pendulum_tip` |
@@ -66,13 +66,13 @@ print times are in [`tracker.md`](tracker.md); where each part goes, in [`DESIGN
 | M4 x 10 | 16 | `carriage_plate` |
 | M4 x 50 | 1 | `idler_slider` |
 | M5 x 10 | 11 | `motor_mount`, `idler_mount`, `electronics_tray`, `cable_clip` |
-| M5 x 12 | 2 | `switch_mount` |
+| M5 x 12 | 1 | `switch_mount` |
 | M5 x 16 | 4 | `pivot_bridge` |
 | M5 x 20 | 4 | `pivot_bridge` |
 | M3 nut | 20 | `belt_clamp`, `clamp_jaw`, `motor_pulley`, `rod_bumper`, `pendulum_hub`, `pendulum_tip`, `magnet_cap`, `as5600_mount` |
 | M4 nut | 1 | `idler_slider` |
 | M5 nut | 8 | `pivot_bridge` |
-| T-nut M5 | 13 | `motor_mount`, `idler_mount`, `switch_mount`, `electronics_tray`, `cable_clip` |
+| T-nut M5 | 12 | `motor_mount`, `idler_mount`, `switch_mount`, `electronics_tray`, `cable_clip` |
 | M5 washer | 4 | under the `pivot_bridge` bolts' heads (slotted flanges) |
 
 **Not drawn in the model** (small, from the drawer):
@@ -85,5 +85,5 @@ print times are in [`tracker.md`](tracker.md); where each part goes, in [`DESIGN
 - A 47-100 uF electrolytic capacitor across the driver's motor supply, if the carrier has none.
 - Arduino IDE (or arduino-cli) with the FastAccelStepper library, to load `firmware/pendulum`.
 
-**To confirm before printing:** that the drawer holds the 13 T-nuts and the M4 x 50 idler
+**To confirm before printing:** that the drawer holds the 12 T-nuts and the M4 x 50 idler
 axle.

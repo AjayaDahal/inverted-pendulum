@@ -524,7 +524,7 @@
    "qty": 4
   },
   {
-   "name": "switch_mount_1",
+   "name": "switch_mount",
    "part": "switch_mount",
    "kind": "printed",
    "file": "assembly/switch_mount.stl",
@@ -549,37 +549,8 @@
    "group": "frame",
    "material": "pla",
    "colour": "#e2873a",
-   "label": "limit-switch block on each top end bar",
-   "qty": 2
-  },
-  {
-   "name": "switch_mount_2",
-   "part": "switch_mount",
-   "kind": "printed",
-   "file": "assembly/switch_mount.stl",
-   "matrix": [
-    -1.0,
-    0.0,
-    0.0,
-    0.0,
-    -0.0,
-    -1.0,
-    0.0,
-    0.0,
-    0.0,
-    0.0,
-    1.0,
-    0.0,
-    0.0,
-    40.0,
-    0.0,
-    1.0
-   ],
-   "group": "frame",
-   "material": "pla",
-   "colour": "#e2873a",
-   "label": "limit-switch block on each top end bar",
-   "qty": 2
+   "label": "origin limit-switch block on the -x top end bar (20.25 x 19.83 mm PCB)",
+   "qty": 1
   },
   {
    "name": "pendulum_hub",
@@ -1597,35 +1568,8 @@
     1.0
    ],
    "group": "frame",
-   "colour": "#b8202a",
-   "label": "mechanical endstop"
-  },
-  {
-   "name": "endstop_p",
-   "part": "endstop_p",
-   "kind": "vitamin",
-   "file": "vitamins/endstop_p.stl",
-   "matrix": [
-    1.0,
-    0.0,
-    0.0,
-    0.0,
-    0.0,
-    1.0,
-    0.0,
-    0.0,
-    0.0,
-    0.0,
-    1.0,
-    0.0,
-    0.0,
-    0.0,
-    0.0,
-    1.0
-   ],
-   "group": "frame",
-   "colour": "#b8202a",
-   "label": "mechanical endstop"
+   "colour": "#1e293b",
+   "label": "origin mechanical endstop (-x)"
   },
   {
    "name": "driver_board",
@@ -2811,78 +2755,12 @@
    "note": "M3 x 12 + nut: clamps the collar"
   },
   {
-   "name": "switch_bolt_1",
-   "size": "M5",
-   "length": 12.0,
-   "p0": [
-    330.25,
-    20.0,
-    325.0
-   ],
-   "u": [
-    0.0,
-    0.0,
-    -1.0
-   ],
-   "group": "frame",
-   "part": "switch_mount",
-   "stack": 6.0,
-   "nut": false,
-   "tnut": true,
-   "into": null,
-   "note": "M5 x 12 into a T-nut in the bar's top slot"
-  },
-  {
-   "name": "endstop_screw_l_1",
-   "size": "M3",
-   "length": 8.0,
-   "p0": [
-    324.75,
-    20.0,
-    347.6
-   ],
-   "u": [
-    0.0,
-    0.0,
-    -1.0
-   ],
-   "group": "frame",
-   "part": "switch_mount",
-   "stack": 1.6,
-   "nut": false,
-   "tnut": false,
-   "into": "switch_mount",
-   "note": "M3 x 8 self-tapped into the block"
-  },
-  {
-   "name": "endstop_screw_r_1",
-   "size": "M3",
-   "length": 8.0,
-   "p0": [
-    343.75,
-    20.0,
-    347.6
-   ],
-   "u": [
-    0.0,
-    0.0,
-    -1.0
-   ],
-   "group": "frame",
-   "part": "switch_mount",
-   "stack": 1.6,
-   "nut": false,
-   "tnut": false,
-   "into": "switch_mount",
-   "note": "M3 x 8 self-tapped into the block"
-  },
-  {
-   "name": "switch_bolt_2",
+   "name": "switch_bolt",
    "size": "M5",
    "length": 12.0,
    "p0": [
     -330.25,
-    20.00000000000004,
+    20.0,
     325.0
    ],
    "u": [
@@ -2896,16 +2774,16 @@
    "nut": false,
    "tnut": true,
    "into": null,
-   "note": "M5 x 12 into a T-nut in the bar's top slot"
+   "note": "M5 x 12 into a T-nut in the -x bar's top slot"
   },
   {
-   "name": "endstop_screw_l_2",
+   "name": "endstop_screw_f",
    "size": "M3",
    "length": 8.0,
    "p0": [
-    -324.75,
-    20.00000000000004,
-    347.6
+    -333.85,
+    12.815000000000001,
+    349.1
    ],
    "u": [
     0.0,
@@ -2918,16 +2796,16 @@
    "nut": false,
    "tnut": false,
    "into": "switch_mount",
-   "note": "M3 x 8 self-tapped into the block"
+   "note": "M3 x 8 self-tapped into the origin switch block"
   },
   {
-   "name": "endstop_screw_r_2",
+   "name": "endstop_screw_b",
    "size": "M3",
    "length": 8.0,
    "p0": [
-    -343.75,
-    20.000000000000043,
-    347.6
+    -333.85,
+    27.185,
+    349.1
    ],
    "u": [
     0.0,
@@ -2940,7 +2818,7 @@
    "nut": false,
    "tnut": false,
    "into": "switch_mount",
-   "note": "M3 x 8 self-tapped into the block"
+   "note": "M3 x 8 self-tapped into the origin switch block"
   },
   {
    "name": "hub_pinch",
@@ -3213,16 +3091,16 @@
   "M3 x 16": 4,
   "M3 x 20": 4,
   "M3 x 30": 2,
-  "M3 x 8": 9,
+  "M3 x 8": 7,
   "M4 nut": 1,
   "M4 x 10": 16,
   "M4 x 50": 1,
   "M5 nut": 8,
   "M5 x 10": 11,
-  "M5 x 12": 2,
+  "M5 x 12": 1,
   "M5 x 16": 4,
   "M5 x 20": 4,
-  "T-nut M5": 13
+  "T-nut M5": 12
  },
  "v0": [
   {
