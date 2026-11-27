@@ -10,7 +10,7 @@ Anycubic Slicer Next 2.0.0.3 (set `PENDULUM_SLICER` if it is not at
 | File | What it is |
 |---|---|
 | `3mf/to_print_kobra_s1.3mf` | only the parts still to print, both materials in one project: filament 1 PLA (blue), 2 PETG (orange), one material per bed, the PETG beds first and then the PLA ones; beds marked OPTION only if you need them |
-| `3mf/complete_project_kobra_s1.3mf` | every plate, PETG and PLA, as named plates in print order (`tracker.md`), one project for the Kobra S1 with the same two filaments: open, pick a plate, slice, send (the sixth, the encoder coupler, is optional) |
+| `3mf/complete_project_kobra_s1.3mf` | every plate, PETG and PLA, as named plates in print order (`tracker.md`), one project for the Kobra S1 with the same two filaments: open, pick a plate, slice, send (Plate 7 is the optional encoder coupler; Plate 8 is the optional `sc8uu_shim` retrofit bed for the old red carriage plate with 4.2 mm counterbores) |
 | `3mf/s1_<material>_plates/<plate>.3mf` | one plate per project, one material, same content |
 | `3mf/s1_<material>/<part>.3mf` | one part per project, for a reprint |
 | `gcode/<same folder>/<same name>.gcode` | what slicing that 3MF gives, for printing from a USB stick |

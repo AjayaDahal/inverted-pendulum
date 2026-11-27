@@ -37,6 +37,27 @@ DATE = (2026, 1, 1, 0, 0, 0)
 FIL = {"pla": 1, "petg": 2}             # the projects' filament slots
 COLOUR = {"pla": "#3A86FF", "petg": "#F2754E"}   # so the slicer shows PLA and PETG plates apart
 
+# Optional retrofit plate from fixes/ (one-off shims for the 2026-11-11 red carriage plate, REPORT.md R15)
+SHIM_NAME = "sc8uu_shim"
+SHIM_STL = os.path.join(G.ROOT, "fixes", "sc8uu_shim.stl")
+SHIM_GCODE = os.path.join(G.ROOT, "fixes", "sc8uu_shims_pla.gcode")
+SHIM_COPIES, SHIM_COLS, SHIM_PITCH = 20, 5, (17.0, 33.0)
+SHIM_WHY = "only for old carriage plate with 4.2mm counterbores (R15)"
+
+
+def _shim_layout():
+    cx, cy = SA.bed_centre()
+    rows = (SHIM_COPIES + SHIM_COLS - 1) // SHIM_COLS
+    return tuple(
+        (SHIM_NAME, k + 1, round(cx + (k % SHIM_COLS - (SHIM_COLS - 1) / 2) * SHIM_PITCH[0], 3),
+         round(cy + (k // SHIM_COLS - (rows - 1) / 2) * SHIM_PITCH[1], 3), 0.0)
+        for k in range(SHIM_COPIES)
+    )
+
+
+def _part_material(name):
+    return "pla" if name == SHIM_NAME else PARTS.get(name, {}).get("material")
+
 
 def _profile(name):
     with open(os.path.join(SA.PROFILES, name)) as f:
@@ -50,8 +71,10 @@ def petg_overrides():
 
 
 def plan():
-    """[(label, material, items, optional)]: every plate of plates.py in print order."""
-    total = {m: sum(PT.material(p) == m for p in PT.PLATES) for m in FIL}
+    """[(label, material, items, optional)]: every plate of plates.py in print order, plus the
+    optional SC8UU shims retrofit plate from fixes/."""
+    has_shims = os.path.exists(SHIM_STL)
+    total = {m: sum(PT.material(p) == m for p in PT.PLATES) + (1 if has_shims and m == "pla" else 0) for m in FIL}
     seen, out = dict.fromkeys(FIL, 0), []
     for i, (plate, items) in enumerate(PT.PLATES.items(), start=1):
         mat = PT.material(plate)
@@ -61,6 +84,11 @@ def plan():
         opt = any(PARTS[name]["optional"] for name, _ in items)
         label = f"{i} {mat.upper()} {seen[mat]}/{total[mat]} - {theme} ({n} part{'s' * (n > 1)})"
         out.append((label + (" - OPTION" if opt else ""), mat, tuple(items), opt))
+    if has_shims:
+        seen["pla"] += 1
+        label = (f"{len(out) + 1} PLA {seen['pla']}/{total['pla']} - sc8uu shims ({SHIM_COPIES} parts) "
+                 f"- OPTION, {SHIM_WHY}")
+        out.append((label, "pla", ((SHIM_NAME, SHIM_COPIES),), True))
     return out
 
 
@@ -74,6 +102,13 @@ def stamp(beds):
     h.update(json.dumps(COLOUR, sort_keys=True).encode())
     for label, mat, items, _ in beds:
         h.update(json.dumps([label, mat]).encode())
+        if tuple(items) == ((SHIM_NAME, SHIM_COPIES),):
+            with open(SHIM_STL, "rb") as f:
+                sh = hashlib.sha256(f.read()).hexdigest()
+            for name, k, x, y, a in _shim_layout():
+                h.update(sh.encode())
+                h.update(json.dumps([name, k, x, y, a, {}], sort_keys=True).encode())
+            continue
         for name, k, x, y, a in PT.layout_items(tuple(items), label):
             h.update(SA.stl_hash(name).encode())
             h.update(json.dumps([name, k, x, y, a, SA.object_settings(name)], sort_keys=True).encode())
@@ -82,6 +117,15 @@ def stamp(beds):
 
 def bed_files(items, label, tmp):
     """Each copy's STL where it prints on the bed, its material, and its own slicer settings."""
+    if tuple(items) == ((SHIM_NAME, SHIM_COPIES),):
+        tris = G.read_stl(SHIM_STL)
+        stls, mats = [], []
+        for name, k, x, y, _ in _shim_layout():
+            path = os.path.join(tmp, f"{name}_{k}.stl")
+            G.write_stl(path, G.transform(tris, None, (x, y, 0.0)))
+            stls.append(path)
+            mats.append("pla")
+        return stls, mats, {}
     copies = dict(items)
     stls, mats, own = [], [], {}
     for name, k, x, y, a in PT.layout_items(tuple(items), label):
@@ -306,11 +350,11 @@ def audit(path, beds, want):
         for oid in re.findall(r'object_id" value="(\d+)"', plate):
             block = objs[oid]
             stl = re.search(r'key="name" value="([^"]+)\.stl"', block).group(1)
-            part = stl if stl in PARTS else re.sub(r"_\d+$", "", stl)
+            part = stl if stl in PARTS or stl == SHIM_NAME else re.sub(r"_\d+$", "", stl)
             count[part] = count.get(part, 0) + 1
             fil = re.search(r'key="extruder" value="(\d+)"', block).group(1)
-            if PARTS.get(part, {}).get("material") != mat or fil != str(FIL[mat]):
-                bad.append(f"{rel} plate {p} ({mat.upper()}): {stl} is {PARTS.get(part, {}).get('material')} "
+            if _part_material(part) != mat or fil != str(FIL[mat]):
+                bad.append(f"{rel} plate {p} ({mat.upper()}): {stl} is {_part_material(part)} "
                            f"on filament {fil}")
             need = {**(over if mat == "petg" else {}), **(SA.object_settings(part) if part in PARTS else {})}
             if any(f'key="{k}" value="{v}"' not in block for k, v in need.items()):
@@ -330,7 +374,10 @@ def stale():
     beds = plan()
     if stamp(beds) not in model:
         return [f"3mf/{os.path.basename(PATH)} is stale: run make_projects.py"]
-    return audit(PATH, beds, {name: spec["qty"] for name, spec in PARTS.items()})
+    want = {name: spec["qty"] for name, spec in PARTS.items()}
+    if os.path.exists(SHIM_STL):
+        want[SHIM_NAME] = SHIM_COPIES
+    return audit(PATH, beds, want)
 
 
 def _unnamed(src, dst):
@@ -346,19 +393,20 @@ def verify(beds):
     """Each plate of the project, sliced on its own (names blanked), against its plate's own G-code:
     the same grams, the same bed and nozzle temperatures."""
     bad, rows = [], []
+    ref_gcodes = [PT.gcode_path(p) for p in PT.PLATES] + ([SHIM_GCODE] if os.path.exists(SHIM_STL) else [])
     with tempfile.TemporaryDirectory() as tmp:
         src = os.path.join(tmp, "project.3mf")
         _unnamed(PATH, src)
-        for p, ((label, mat, _, _), plate) in enumerate(zip(beds, PT.PLATES), start=1):
+        for p, ((label, mat, _, _), ref_gcode) in enumerate(zip(beds, ref_gcodes), start=1):
             try:
                 g1, m1, t1 = facts(slice_plate(src, p, os.path.join(tmp, f"p{p}")))
             except RuntimeError as exc:
                 bad.append(f"plate {p} ({label}): {exc}")
                 continue
-            g2, _, t2 = facts(PT.gcode_path(plate))
+            g2, _, t2 = facts(ref_gcode)
             if g1 is None or g2 is None or abs(g1 - g2) > 0.01 * g2 + 0.1 or t1 != t2:
                 bad.append(f"plate {p} ({label}): {g1} g, '{t1}' in the project; {g2} g, '{t2}' in "
-                           f"{os.path.relpath(PT.gcode_path(plate), G.ROOT)}")
+                           f"{os.path.relpath(ref_gcode, G.ROOT)}")
             else:
                 rows.append((p, mat, g1, m1, t1))
     return rows, bad

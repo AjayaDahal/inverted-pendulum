@@ -18,7 +18,7 @@ NOTES = {
     "petg_1_belt_drive": "motor mount, idler mount and sliders, belt jaw, bumpers, clips",
     "petg_2_pulleys_pivot": "both pulleys and their front flanges, pendulum hub, magnet cap",
     "pla_1_carriage_plate": "carriage plate",
-    "pla_2_bridge_clamp_tray": "pivot bridge, belt clamp, electronics tray, switch blocks, AS5600 adapter",
+    "pla_2_bridge_clamp_tray": "pivot bridge, belt clamp, electronics tray, -x origin switch block, AS5600 adapter",
     "pla_3_arm": "pendulum arm (diagonal) and tip cap",
     "petg_3_option_encoder": "only for a 600 P/R optical encoder instead of the AS5600",
 }
@@ -48,8 +48,9 @@ Only the parts you still need, both materials in one project: `3mf/to_print_kobr
       +-8 mm across the rods: centre it (every screw mid-slot), then tighten crosswise.
 - [ ] The red carriage plate (printed 2026-11-11) has 4.2 mm counterbores: an M4 x 10 there goes
       6.2 mm into the SC8UU and stops on the end of its thread before the head clamps, so the plate
-      still slides. Print `fixes/sc8uu_shims_pla.3mf` (20 shims, 2.4 mm, 8 min) and drop one into
-      each counterbore under its screw's head (REPORT.md, R15). A plate printed now has 2 mm
+      still slides. Print `fixes/sc8uu_shims_pla.3mf` (also Plate 8 OPTIONAL in
+      `3mf/complete_project_kobra_s1.3mf`: 20 shims, 2.4 mm, 8 min) and drop one into each
+      counterbore under its screw's head (REPORT.md, R15). A plate printed now has 2 mm
       counterbores and needs none.
 
 ## Plates
