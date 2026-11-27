@@ -455,21 +455,21 @@ $('exit-plate').onclick = $('back-3d-print').onclick = $('back-3d-pcb').onclick 
 
 // ---- Media / Guide iframe modal
 function showMediaImg(src, title) {
-  $('guide-iframe').hidden = true; $('guide-iframe').src = '';
+  $('guide-iframe').hidden = true;
   $('studio-img').hidden = false; $('studio-img').src = src;
   $('caption').textContent = title;
   $('media').hidden = false;
 }
 function openGuide() {
-  $('studio-img').hidden = true; $('studio-img').src = '';
+  $('studio-img').hidden = true; $('studio-img').removeAttribute('src');
   $('guide-iframe').hidden = false;
-  if (!$('guide-iframe').src) $('guide-iframe').src = 'pcb_guide.html';
+  if (!$('guide-iframe').src.endsWith('pcb_guide.html')) $('guide-iframe').src = 'pcb_guide.html';
   $('caption').textContent = 'Interactive 6-Step Copper-Tape PCB & 2-Stage Slitting Jig Guide';
   $('media').hidden = false;
 }
 function closeMedia() {
   $('media').hidden = true;
-  $('studio-img').src = '';
+  $('studio-img').removeAttribute('src');
 }
 $('media-close').onclick = closeMedia;
 document.querySelectorAll('.pcb-thumb').forEach(img => {
