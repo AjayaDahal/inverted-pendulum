@@ -1,0 +1,281 @@
+{
+  "strips": [
+    {
+      "id": "T01",
+      "net": "VMOT",
+      "cut_type": "uncut 6.35 mm",
+      "path_mm": 13.0,
+      "cut_mm": 19,
+      "folds": 0
+    },
+    {
+      "id": "T02",
+      "net": "VMOT",
+      "cut_type": "1/4-slit 1.58 mm",
+      "path_mm": 12.1,
+      "cut_mm": 22,
+      "folds": 1
+    },
+    {
+      "id": "T03",
+      "net": "GND",
+      "cut_type": "uncut 6.35 mm",
+      "path_mm": 61.0,
+      "cut_mm": 67,
+      "folds": 0
+    },
+    {
+      "id": "T04",
+      "net": "GND",
+      "cut_type": "uncut 6.35 mm",
+      "path_mm": 57.0,
+      "cut_mm": 63,
+      "folds": 0
+    },
+    {
+      "id": "T05",
+      "net": "GND",
+      "cut_type": "1/2-slit 3.17 mm",
+      "path_mm": 11.5,
+      "cut_mm": 18,
+      "folds": 0
+    },
+    {
+      "id": "T06",
+      "net": "GND",
+      "cut_type": "1/2-slit 3.17 mm",
+      "path_mm": 48.0,
+      "cut_mm": 57,
+      "folds": 1
+    },
+    {
+      "id": "T07",
+      "net": "GND",
+      "cut_type": "1/4-slit 1.58 mm",
+      "path_mm": 7.3,
+      "cut_mm": 17,
+      "folds": 1
+    },
+    {
+      "id": "T08",
+      "net": "GND",
+      "cut_type": "1/4-slit 1.58 mm",
+      "path_mm": 6.4,
+      "cut_mm": 13,
+      "folds": 0
+    },
+    {
+      "id": "T09",
+      "net": "GND",
+      "cut_type": "1/4-slit 1.58 mm",
+      "path_mm": 6.4,
+      "cut_mm": 13,
+      "folds": 0
+    },
+    {
+      "id": "T10",
+      "net": "GND",
+      "cut_type": "1/4-slit 1.58 mm",
+      "path_mm": 4.9,
+      "cut_mm": 11,
+      "folds": 0
+    },
+    {
+      "id": "T11",
+      "net": "GND",
+      "cut_type": "1/4-slit 1.58 mm",
+      "path_mm": 6.5,
+      "cut_mm": 13,
+      "folds": 0
+    },
+    {
+      "id": "T12",
+      "net": "GND",
+      "cut_type": "1/4-slit 1.58 mm",
+      "path_mm": 6.5,
+      "cut_mm": 13,
+      "folds": 0
+    },
+    {
+      "id": "T13",
+      "net": "GND",
+      "cut_type": "1/4-slit 1.58 mm",
+      "path_mm": 6.5,
+      "cut_mm": 13,
+      "folds": 0
+    },
+    {
+      "id": "T14",
+      "net": "2B",
+      "cut_type": "1/4-slit 1.58 mm",
+      "path_mm": 17.6,
+      "cut_mm": 24,
+      "folds": 0
+    },
+    {
+      "id": "T15",
+      "net": "2A",
+      "cut_type": "1/4-slit 1.58 mm",
+      "path_mm": 17.6,
+      "cut_mm": 24,
+      "folds": 0
+    },
+    {
+      "id": "T16",
+      "net": "1A",
+      "cut_type": "1/4-slit 1.58 mm",
+      "path_mm": 17.6,
+      "cut_mm": 24,
+      "folds": 0
+    },
+    {
+      "id": "T17",
+      "net": "1B",
+      "cut_type": "1/4-slit 1.58 mm",
+      "path_mm": 17.6,
+      "cut_mm": 24,
+      "folds": 0
+    },
+    {
+      "id": "T18",
+      "net": "MS1",
+      "cut_type": "1/4-slit 1.58 mm",
+      "path_mm": 7.7,
+      "cut_mm": 14,
+      "folds": 0
+    },
+    {
+      "id": "T19",
+      "net": "MS2",
+      "cut_type": "1/4-slit 1.58 mm",
+      "path_mm": 7.7,
+      "cut_mm": 14,
+      "folds": 0
+    },
+    {
+      "id": "T20",
+      "net": "MS3",
+      "cut_type": "1/4-slit 1.58 mm",
+      "path_mm": 7.7,
+      "cut_mm": 14,
+      "folds": 0
+    },
+    {
+      "id": "T21",
+      "net": "RST",
+      "cut_type": "1/4-slit 1.58 mm",
+      "path_mm": 4.7,
+      "cut_mm": 11,
+      "folds": 0
+    },
+    {
+      "id": "T22",
+      "net": "SLP",
+      "cut_type": "1/4-slit 1.58 mm",
+      "path_mm": 4.7,
+      "cut_mm": 11,
+      "folds": 0
+    },
+    {
+      "id": "T23",
+      "net": "VDD_DRV",
+      "cut_type": "1/4-slit 1.58 mm",
+      "path_mm": 5.6,
+      "cut_mm": 12,
+      "folds": 0
+    },
+    {
+      "id": "T24",
+      "net": "5V_L",
+      "cut_type": "1/4-slit 1.58 mm",
+      "path_mm": 42.7,
+      "cut_mm": 52,
+      "folds": 1
+    },
+    {
+      "id": "T25",
+      "net": "5V_M",
+      "cut_type": "1/4-slit 1.58 mm",
+      "path_mm": 5.0,
+      "cut_mm": 11,
+      "folds": 0
+    },
+    {
+      "id": "T26",
+      "net": "5V_M",
+      "cut_type": "1/4-slit 1.58 mm",
+      "path_mm": 7.6,
+      "cut_mm": 14,
+      "folds": 0
+    },
+    {
+      "id": "T27",
+      "net": "5V_R",
+      "cut_type": "1/4-slit 1.58 mm",
+      "path_mm": 14.2,
+      "cut_mm": 21,
+      "folds": 0
+    },
+    {
+      "id": "T28",
+      "net": "EN",
+      "cut_type": "1/4-slit 1.58 mm",
+      "path_mm": 85.0,
+      "cut_mm": 100,
+      "folds": 3
+    },
+    {
+      "id": "T29",
+      "net": "STEP",
+      "cut_type": "1/4-slit 1.58 mm",
+      "path_mm": 55.6,
+      "cut_mm": 68,
+      "folds": 2
+    },
+    {
+      "id": "T30",
+      "net": "DIR",
+      "cut_type": "1/4-slit 1.58 mm",
+      "path_mm": 55.6,
+      "cut_mm": 68,
+      "folds": 2
+    },
+    {
+      "id": "T31",
+      "net": "SW_PLUS",
+      "cut_type": "1/4-slit 1.58 mm",
+      "path_mm": 77.6,
+      "cut_mm": 93,
+      "folds": 3
+    },
+    {
+      "id": "T32",
+      "net": "SW_MINUS",
+      "cut_type": "1/4-slit 1.58 mm",
+      "path_mm": 59.1,
+      "cut_mm": 75,
+      "folds": 3
+    },
+    {
+      "id": "T33",
+      "net": "ENC_B",
+      "cut_type": "1/4-slit 1.58 mm",
+      "path_mm": 57.4,
+      "cut_mm": 73,
+      "folds": 3
+    },
+    {
+      "id": "T34",
+      "net": "ENC_A",
+      "cut_type": "1/4-slit 1.58 mm",
+      "path_mm": 50.4,
+      "cut_mm": 66,
+      "folds": 3
+    }
+  ],
+  "totals_mm": {
+    "uncut 6.35 mm": 149,
+    "1/4-slit 1.58 mm": 928,
+    "1/2-slit 3.17 mm": 75
+  }
+}
