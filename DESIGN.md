@@ -12,7 +12,7 @@ frame's footprint.
 | Frame (yours) | 686 × 193 × 319 mm high (your tape and photos), all of 25.5 mm square profile, one slot a face (your calipers) |
 | Rails (yours) | 2 × 8 mm rods (675 mm or longer) on SK8 supports, 114 mm apart (calipers), axes 339 mm above the desk |
 | Carriage | 4 × SC8UU under a 150 × 160 × 8 mm printed plate; 0.90 kg moving, belt and spinning parts included |
-| Travel | ±238 mm to the bumpers (477 mm), limit switches trip at ±234, firmware keeps to ±228 |
+| Travel | ±238 mm to the bumpers (477 mm), −x origin switch trips at −234, firmware keeps to ±228 |
 | Belt | yours: HTD 8M, 20 mm, a closed loop of 175 teeth (1400 mm: your count, and its stamp); both pulleys 20 teeth (pitch Ø 50.93 mm, 160 mm per turn), axles 242 mm up, 620 mm apart |
 | Belt length | the axles' spacing follows `BELT_TEETH`; the tensioner then takes 1380–1420 mm (±2.5 teeth); a loop over about 1480 mm (185 teeth) cannot fit inside the end frames |
 | Motor | your NEMA 17 at 1.5 A and 19 V: 9.8 N at the cart up to 1 m/s (torque-speed model), 80 % of it relied on; 20.0 steps/mm at 1/16 microstep |
@@ -20,9 +20,9 @@ frame's footprint.
 | Pivot | printed 7.9 × 115 mm PLA shaft (a flat for the set screws) in 2 × KP08, 70 mm apart, axis 385 mm up; the arm turns 8 mm in front of the frame |
 | Pendulum | 20 × 10 mm PLA arm, 300 mm from the axis to the tip; 73 g turning, CG 106 mm out, 1.71 × 10⁻³ kg m² about the axis |
 | Sensor | AS5600 (12 bit) with a diametric magnet held 5 mm off the shaft's end, or a 600 P/R optical encoder |
-| Control (model) | kick, swing-up, catch, LQR with integral action: upright in 3.2 s (≤ 4.9 s over 48 robustness runs), cart within ±169 mm; balanced, it hunts 0.1° at the pivot's goal friction |
-| Firmware | `firmware/pendulum`: Arduino Uno / Nano or ESP32, FastAccelStepper, 200 Hz |
-| Prints | 22 part files, 7 plates, no supports: PLA 376 g / 15.1 h, PETG 234 g / 9.6 h; only the parts you still need: `3mf/to_print_kobra_s1.3mf` |
+| Control (model) | kick, swing-up, catch, LQR with integral action: upright in 3.2 s (≤ 4.9 s over 48 robustness runs), cart within ±175 mm; balanced, it hunts 0.1° at the pivot's goal friction |
+| Firmware | `firmware/pendulum`: Arduino Uno / Nano or ESP32, FastAccelStepper, 200 Hz (`USE_ENCODER 1`, `SINGLE_SWITCH 1`) |
+| Prints | 22 part files, 7 plates, no supports: PLA 367 g / 14.4 h, PETG 234 g / 9.6 h; only the parts you still need: `3mf/to_print_kobra_s1.3mf` |
 
 ## Measure first
 
@@ -51,7 +51,7 @@ are catalogue or typical sizes: measure them before printing the parts that bolt
 | `SK8`, `SC8UU` | rod centre above the end bar's top; the block's top face above the rod centre | 20, 11 | catalogue, not measured; they set the plate's height, so where the clamp's jaw meets the belt |
 | `NEMA17` | the motor's body, face to back; its shaft from the face (not the boss); across the shaft's flat | 40; 24; 4.5 | catalogue, not measured: the post's inner face is 50.5 behind the motor's face; a round shaft does not go into the pulley's D bore |
 | `KP08` | bolt holes centre to centre; base to shaft centre; width along the shaft, collar included | 42, 15, 19 | catalogue, not measured. `pivot_bridge`: fixed M5 holes, the KP08's own slotted feet take a little; the AS5600 wants the shaft on its chip within about 0.5 mm |
-| `ENDSTOP` | the limit-switch board's two holes, centre to centre; the roller's reach past the switch body at the click; its centre above the board's underside | 19; 6; 7 | catalogue, not measured. `switch_mount`: ±1 mm |
+| `ENDSTOP` | the limit-switch board's size and two holes, centre to centre; the roller's reach past the switch body at the click; its centre above the board's underside | 20.25 × 19.83, 14.37; 6; 7 | your calipers (board & pitch); roller/height catalogue. `switch_mount`: ±3 mm X-trim slots |
 | `AS5600` | the magnet's diameter and thickness | 6, 2.5 | catalogue, not measured: `magnet_cap`'s pocket |
 
 ## How the belt runs now
@@ -186,12 +186,15 @@ shows it.
 ## Travel ends and homing
 
 `rod_bumper` collars (4, PETG, M3 × 12 clamp) sit against the SK8s' inner faces (further in, if a
-short belt brings the pulleys in): the SC8UU blocks stop on them at ±238 mm. A `switch_mount` on
-each top end bar (one M5 into a T-nut, keyed in the bar's top slot, inboard of the SK8) holds a
-mechanical endstop level with the plate; its roller trips at ±234 mm.
+short belt brings the pulleys in): the SC8UU blocks stop on them at ±238 mm. A single stationary
+`switch_mount` on the −x top end bar (one M5 × 12 into a T-nut, keyed in the bar's top slot,
+inboard of the SK8) holds your `20.25 × 19.83 mm` mechanical endstop (`14.37 mm` M3 hole pitch,
+±3 mm X-trim slots) level with the plate; its roller trips at −234 mm, leaving 1.55 mm outboard
+clearance to the switch body at the −238 mm hard stop.
 
-Homing: move −x slowly to the −x switch, back off 5 mm, set x = −229 (the trip point plus the
-back-off); then centre. Keep the controller within ±228 mm.
+Homing (`SINGLE_SWITCH 1`): move −x slowly (bounded stroke; send `s` to abort) to the −x switch,
+back off 5 mm, set x = −229 (the trip point plus the back-off); then centre. The firmware guards
+both ends to ±228 mm using the step counter (`CFG_X_SOFT`).
 
 ## Control
 
@@ -249,7 +252,7 @@ a loose loop to the tray: allow 400 mm of slack for the full travel.
 | Wiring | Arduino Uno / Nano | ESP32 |
 |---|---|---|
 | Driver STEP / DIR / EN | 9 / 8 / 7 (STEP on 9 or 10 only) | 25 / 26 / 27 |
-| Limit switches −x / +x, normally closed to GND | 4 / 5 | 32 / 33 |
+| Origin limit switch −x, normally closed to GND (optional +x) | 4 (opt. 5) | 32 (opt. 33) |
 | AS5600 SDA / SCL | A4 / A5 (board on 5 V) | 21 / 22 (board on 3.3 V) |
 | or the 600 P/R encoder A / B | 2 / 3 | 18 / 19 |
 
@@ -268,12 +271,14 @@ a loose loop to the tray: allow 400 mm of slack for the full travel.
 
 **First power-on** (serial monitor at 115200; one letter per command, `?` lists them):
 
-1. `i`: both switches read ok; press each by hand and it reads PRESSED.
-2. `m`: the sensor report: magnet found, AGC mid-range; turn the pendulum by hand and the angle
-   follows. Any key stops the report.
+1. `i`: the −x origin switch reads ok; press it by hand and it reads PRESSED (flip
+   `SINGLE_SWITCH_ACTIVE_HIGH` in `pendulum.ino` if inverted).
+2. `m`: the sensor report: with the 600 P/R encoder (`USE_ENCODER 1`), turning the pendulum by
+   hand changes the counts smoothly; with an AS5600 (`USE_ENCODER 0`), magnet found, AGC
+   mid-range. Any key stops the report.
 3. Clamp the frame to the desk (REPORT.md, P11). Pendulum hanging, nothing in its circle.
-4. `h`: homes slowly to the −x switch. If it heads for +x instead, it stops at that switch and
-   tells you to set `DIR_HIGH_MOVES_PLUS` to false.
+4. `h`: homes slowly to the −x switch (bounded stroke; send `s` to abort). If it heads for +x
+   instead, send `s` to stop and set `DIR_HIGH_MOVES_PLUS` to false.
 5. `c`: with the pendulum hanging still: this is its zero, every session.
 6. `d`: nudges the cart and checks the angle's direction; if it is reversed it says so (set
    `ANGLE_SIGN` to -1) and uses the right one until reset.

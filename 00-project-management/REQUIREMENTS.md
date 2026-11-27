@@ -8,7 +8,7 @@ Every mechanical, electrical, and control requirement is verified automatically 
 | **RIP-02** | Coplanar belt drive | Motor, idler, and clamp on `y = 0`, `z = 242 mm`, flanged both sides, toothed jaw in phase | `check_belt` |
 | **RIP-03** | Full pendulum clearance | `300 mm` arm turns `360°` at every cart position (`±238 mm`), `83 mm` tip clearance above desk | `check_pendulum`, `check_travel` |
 | **RIP-04** | Support-free FDM printing | Zero islands, cantilevers `<= 3 mm`, bridges `<= 34 mm`, zero mid-air hole walls | `check_overhang`, `check_air` |
-| **RIP-05** | Fastener engagement | All 110 fasteners engage nuts/threads without bottoming in blind `SC8UU` holes | `check_bolts` |
+| **RIP-05** | Fastener engagement | All 65 fastener joints (106 pieces) engage nuts/threads without bottoming in blind `SC8UU` holes | `check_bolts` |
 | **RIP-06** | Swing-up & balance robustness | Swing up from hanging in `<= 4.9 s`, survive `±20%` inertia, `8–20 ms` delay, `0–2.5 mN·m` pivot friction | `check_sim` |
 | **RIP-07** | Low-hunting pivot settle | Balanced hunting `<= 1° / 15 mm` at `0.5 mN·m` goal friction | `check_sim`, `f` test |
 | **RIP-08** | Bit-identical C++ controller | `firmware/pendulum/controller.h` matches `sim.py` across 9,000 replayed steps | `check_firmware` |

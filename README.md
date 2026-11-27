@@ -40,13 +40,13 @@ could still make the machine fail, and what was changed or must be checked for e
 |---|---|
 | **Machine** | Cart-pole: belt-driven carriage on two 8 mm rods, pendulum on a shaft in two KP08s |
 | **Frame** | The owner's frame of 25.5 mm square profile, 686 × 193 × 319 mm, from his measuring photos, tape and calipers ([measured](DESIGN.md#measure-first)) |
-| **Travel** | ±238 mm to the hard stops, limit switches at ±234 mm, firmware keeps to ±228 mm |
+| **Travel** | ±238 mm to the hard stops, −x origin switch at −234 mm, firmware keeps to ±228 mm |
 | **Drive** | NEMA 17, his closed HTD 8M 20 mm belt on two printed 20-tooth pulleys spaced for it: 160 mm per turn, 20 steps/mm |
 | **Pendulum** | 300 mm PLA arm, 73 g, turns a full circle in front of the frame at any cart position |
 | **Sensor** | AS5600 magnetic encoder on the shaft's end, or a 600 P/R optical encoder |
 | **Control** | Kick, energy swing-up, catch, then LQR with integral action: upright in about 3 s from hanging, in simulation |
 | **Electronics** | Your stepper driver at 1.5 A and 19 V; an Arduino Uno / Nano or ESP32 runs [`firmware/pendulum`](firmware/pendulum), the simulated controller line for line |
-| **Prints** | 22 part files on 7 Kobra S1 plates, no supports: PLA 376 g, PETG 234 g, about 25 h |
+| **Prints** | 22 part files on 7 Kobra S1 plates, no supports: PLA 367 g, PETG 234 g, about 24 h |
 | **To buy** | Nothing: the machine's own parts plus plain M3/M4/M5 screws and T-nuts |
 
 Exact numbers: [`DESIGN.md`](DESIGN.md#key-numbers). Plates, masses and times:

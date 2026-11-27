@@ -418,7 +418,7 @@ const rows = [
   ['Controller rate', '200 Hz (FastAccelStepper)'],
 ];
 $('headline-dl').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
-for (const g of ['parts', 'bed', 'overhang', 'clash', 'travel', 'pendulum', 'belt', 'bolts', 'sim', 'firmware', 'files']) {
+for (const g of ['parts', 'bed', 'overhang', 'air', 'clash', 'travel', 'pendulum', 'belt', 'bolts', 'sim', 'firmware', 'files']) {
   const s = document.createElement('span'); s.className = 'pill pass'; s.textContent = `${g} PASS`;
   $('gate-summary').appendChild(s);
 }
@@ -487,7 +487,7 @@ const CHK_PHASES = [
     title: 'Phase 1 — Electronics & Parts',
     items: [
       { id: 'c_nano', title: 'Arduino Nano (classic ATmega328)', tag: 'HAVE', detail: 'Verify USB Mini/Type-C cable connects at 115200 baud.' },
-      { id: 'c_enc', title: '600 P/R QSYZAIL Optical Encoder', tag: 'HAVE', detail: 'Set #define USE_ENCODER 1 in firmware/pendulum/pendulum.ino; mount with coupler.' },
+      { id: 'c_enc', title: '600 P/R QSYZAIL Optical Encoder', tag: 'HAVE', detail: 'USE_ENCODER 1 is enabled in firmware/pendulum/pendulum.ino; mount with coupler.' },
       { id: 'c_drv', title: '16-pin StepStick (TMC2209 / DRV8825)', tag: 'BUY', detail: 'TMC2209 5-pack w/ heatsinks; set Vref for 1.5 A and 1/16 microstep jumpers.' },
       { id: 'c_cap', title: '47–100 µF ≥ 25 V cap + 2 × 2.2–4.7 kΩ resistors', tag: 'HAVE', detail: 'From your electrolytic cap & resistor organizers; watch C1 polarity!' },
     ]
@@ -505,7 +505,7 @@ const CHK_PHASES = [
     title: 'Phase 3 — Mechanical & First Power-On',
     items: [
       { id: 'm_pivot', title: 'Free KP08 bearings & run firmware f test', tag: 'TEST', detail: 'Goal pivot friction <= 0.5 mN·m (~20 swings from 30°).' },
-      { id: 'm_home', title: 'Serial 115200: i (switches) -> m (encoder) -> h (home) -> c -> d -> r', tag: 'TEST', detail: 'Clamp frame to desk and clear 600 mm pendulum swing circle before r.' },
+      { id: 'm_home', title: 'Serial 115200: i (-x switch) -> m (encoder) -> h (home; s aborts) -> c -> d -> r', tag: 'TEST', detail: 'Clamp frame to desk and clear 600 mm pendulum swing circle before r.' },
     ]
   }
 ];

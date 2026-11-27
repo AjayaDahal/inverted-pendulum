@@ -64,7 +64,7 @@ hash only, so after a profile change re-slice everything.
 
 | | PLA | PETG |
 |---|---|---|
-| Parts | carriage plate, pivot bridge, clamp column, arm and tip, switch blocks, tray, AS5600 adapter | motor and idler mounts, sliders, sleeve, pulleys and flanges, belt jaw, bumpers, hub, magnet cap, clips, coupler |
+| Parts | carriage plate, pivot bridge, clamp column, arm and tip, origin switch block, tray, AS5600 adapter | motor and idler mounts, sliders, sleeve, pulleys and flanges, belt jaw, bumpers, hub, magnet cap, clips, coupler |
 | Why | stiffer: the parts that must not bend | heat next to the motor, wear, clamped threads |
 | Process | `PLA @pendulum`: 0.2 mm layers, 4 walls (inner ones first), 5 top and bottom layers, 25 % gyroid | `PETG @pendulum`: the same with 35 % gyroid |
 | Filament | Anycubic's Generic PLA for the S1, 210 °C (220 °C first layer: its brass-nozzle values), bed 60 °C, exhaust fan 60 % | 255 °C, bed 75 °C |

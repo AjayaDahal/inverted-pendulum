@@ -16,6 +16,9 @@ import geom as G
 
 PORT = 28768
 BROWSERS = [os.environ.get("PENDULUM_BROWSER", ""),
+            "/usr/bin/google-chrome",
+            "/usr/bin/chromium",
+            "/usr/bin/chromium-browser",
             r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
             r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
             r"C:\Program Files\Google\Chrome\Application\chrome.exe"]
@@ -55,9 +58,14 @@ def sheet(names, cols, out, labels=None, width=1600):
     h = max(t.height for t in tiles)
     canvas = Image.new("RGB", (w * cols, h * rows), (244, 246, 248))
     d = ImageDraw.Draw(canvas)
-    try:
-        font = ImageFont.truetype("segoeui.ttf", 22)
-    except OSError:
+    font = None
+    for fpath in ("segoeui.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"):
+        try:
+            font = ImageFont.truetype(fpath, 22)
+            break
+        except OSError:
+            pass
+    if font is None:
         font = ImageFont.load_default()
     for i, t in enumerate(tiles):
         x, y = (i % cols) * w, (i // cols) * h

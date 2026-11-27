@@ -8,8 +8,9 @@ All failure modes, root causes, and verified mitigations live across three focus
    Covers mid-air hole walls over pockets (`R1`, `R2`), bridged fit sag (`R3`), saddle clearance (`R4`), slender-part brims (`R5`), and `SC8UU` blind-thread counterbores (`R15`).
 3. **Copper-Tape PCB Premortem (`PCB-1…7`):** [`pcb/README.md`](../pcb/README.md#5-build-steps--premortem-checklist)  
    Covers buried pins/melted PETG (`2.0 mm` thickness), foil tearing (`1.15 mm` snug holes + needle poke), slitting drift (2-stage jig), conductive-adhesive resistance (soldered seams + 45° folds), cable peel (`ZIP` strain-relief slots), reversed StepStick/cap engravings, and header squareness.
-4. **Stationary `-x` Origin Switch Premortem (`SW-1…4`, finalized in `switch_mount`):**
+4. **Stationary `-x` Origin Switch Premortem (`SW-1…5`, finalized in `switch_mount` & `pendulum.ino`):**
    - `SW-1`: Thin wall risk between `M5` counterbore and `M3` slots mitigated (`Ø 9.7 mm` counterbore + `2.0 mm` outboard PCB offset = `1.89 mm` nominal / `1.04 mm` min wall).
    - `SW-2`: Microswitch body overhang crush at `-X_STOP` mitigated (`1.55 mm` outboard gap at `-238.25 mm` hard stop; `±3.0 mm` X-trim slots).
    - `SW-3`: Through-hole JST & microswitch pin rocking mitigated (`Ø 9.7 mm` counterbore + separated open-ended `2.4 mm` relief slot).
    - `SW-4`: Reversed motor-direction homing runaway mitigated (bounded homing stroke + `Serial` abort inside `home()`).
+   - `SW-5`: Trailing Serial Monitor line endings (`\r`/`\n` after `h` + Enter) would immediately abort `home()` on any `Serial.available()` byte — fixed by ignoring `\r`, `\n`, and `' '` while still aborting immediately on `s` (or any non-whitespace character).

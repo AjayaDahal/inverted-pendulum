@@ -143,9 +143,11 @@ static bool home() {
   stepper->move(-steps(2.0f * CFG_X_SWITCH + 0.02f));
   while (!swMinus()) {
     if (Serial.available()) {
-      Serial.read();
-      stepper->forceStop();
-      return fault(F("homing aborted"));
+      char c = (char)Serial.read();
+      if (c != '\n' && c != '\r' && c != ' ') {
+        stepper->forceStop();
+        return fault(F("homing aborted"));
+      }
     }
     if (!stepper->isRunning()) {
       return fault(F("homing reached max travel without switch"));
