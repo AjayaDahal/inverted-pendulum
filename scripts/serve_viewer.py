@@ -26,6 +26,7 @@ GET_OK = re.compile(
     r"|/viewer/vendor/(three\.module\.js|LICENSE|addons/(OrbitControls|STLLoader)\.js)"
     r"|/parts/(assembly|vitamins|as_built|print_ready)/[A-Za-z0-9_\-]+\.stl"
     r"|/pcb/[A-Za-z0-9_\-]+\.(stl|png|json|3mf)"
+    r"|/fixes/[A-Za-z0-9_\-]+\.(stl|png|3mf)"
     r"|/renders/[A-Za-z0-9_\-]+\.(png|gif)"
     r"|/3mf/([A-Za-z0-9_\-]+/)?[A-Za-z0-9_\-]+\.3mf"
 )
