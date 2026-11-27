@@ -32,7 +32,7 @@ static const uint8_t PIN_ENC_A = 2, PIN_ENC_B = 3;
 #define DIR_HIGH_MOVES_PLUS true  // homing tells you when this must be false
 #define ANGLE_SIGN 1              // the d test tells you when this must be -1
 #define USE_ENCODER 0             // 1: the 600 P/R encoder instead of the AS5600
-#define SINGLE_SWITCH 0           // 1: one switch on PIN_SW_MINUS with symmetric dual-end strikers
+#define SINGLE_SWITCH 0           // 1: one origin switch on PIN_SW_MINUS (-x); +x guarded by step counter (CFG_X_SOFT)
 #define SINGLE_SWITCH_ACTIVE_HIGH true  // true: NC to GND (open = pressed); flip false if `i` reads inverted
 #define I2C_HZ 400000             // 100000 if the sensor lead is longer than about 30 cm
 
@@ -49,9 +49,6 @@ bool homed = false, calibrated = false, telemetry = false, monitoring = false;
 float angle_sign = ANGLE_SIGN;
 int32_t hang_ref = 0;  // sensor counts with the pendulum hanging still
 float pivot_tau = -1.0f;  // N m, from the f test
-#if SINGLE_SWITCH
-float x_switch_m = CFG_X_SWITCH;
-#endif
 uint32_t next_us = 0, overruns = 0, ticks = 0, monitor_ms = 0;
 
 static int32_t steps(float m) {  // metres (or m/s, m/s^2) to steps
@@ -153,15 +150,9 @@ static bool home() {
       return fault(F("homing found no switch in 20 s"));
     }
   }
-#if SINGLE_SWITCH
-  stepper->forceStopAndNewPosition(-steps(x_switch_m));
-  delay(30);
-  stepper->moveTo(-steps(x_switch_m - CFG_HOME_BACKOFF), true);
-#else
   stepper->forceStopAndNewPosition(-steps(CFG_X_SWITCH));
   delay(30);
   stepper->moveTo(-steps(CFG_X_SWITCH - CFG_HOME_BACKOFF), true);
-#endif
   if (swMinus()) return fault(F("the -x switch stays pressed after backing off"));
   stepper->moveTo(0, true);
   homed = true;
@@ -169,34 +160,6 @@ static bool home() {
   Serial.println(F("homed: the cart is at x = 0"));
   return true;
 }
-
-#if SINGLE_SWITCH
-static bool spanCalibrate() {
-  if (!home()) return false;
-  stepper->setSpeedInHz(steps(CFG_HOME_SPEED));
-  stepper->moveTo(-steps(x_switch_m - CFG_HOME_BACKOFF), true);
-  stepper->moveTo(steps(x_switch_m + 0.025f));
-  uint32_t t0 = millis();
-  while (!swMinus()) {
-    if (!stepper->isRunning() || millis() - t0 > 25000UL) {
-      stepper->forceStop();
-      return fault(F("span cal: +x striker not found"));
-    }
-  }
-  stepper->forceStop();
-  float half = 0.5f * (stepper->getCurrentPosition() / CFG_STEPS_PER_M + x_switch_m);
-  x_switch_m = half;
-  stepper->setCurrentPosition(steps(half));
-  delay(30);
-  stepper->moveTo(steps(half - CFG_HOME_BACKOFF), true);
-  if (swMinus()) return fault(F("span cal: switch stayed pressed"));
-  stepper->moveTo(0, true);
-  Serial.print(F("span half = "));
-  Serial.print(half * 1000.0f, 1);
-  Serial.println(F(" mm"));
-  return true;
-}
-#endif
 
 static bool calibrate() {  // the pendulum hangs still, the cart stands
   int32_t first, c, lo = 0, hi = 0;
@@ -415,9 +378,8 @@ static void controlStep() {
 // ---------------------------------------------------------------- commands
 static void jog(float dx) {
 #if SINGLE_SWITCH
-  float x = stepper->getCurrentPosition() / CFG_STEPS_PER_M;
-  if (swMinus() && (!homed || (x <= 0.0f && dx < 0.0f) || (x > 0.0f && dx > 0.0f))) {
-    Serial.println(F("switch pressed on that side"));
+  if ((dx < 0.0f && swMinus()) || (homed && dx > 0.0f && stepper->getCurrentPosition() + steps(dx) > steps(CFG_X_SOFT))) {
+    Serial.println(F("limit reached on that side"));
     return;
   }
 #else
@@ -462,11 +424,7 @@ static void info() {
 
 static void help() {
   Serial.println(F("h home (towards -x)  c calibrate (pendulum hanging still)  d direction test  f pivot friction"));
-#if SINGLE_SWITCH
-  Serial.println(F("b span cal (single switch)  r run  s stop  o motor off  +/- jog 10 mm  m monitor  i info"));
-#else
   Serial.println(F("r run  s stop  o motor off (move the cart by hand)  +/- jog 10 mm  m monitor the sensor  i info"));
-#endif
   Serial.println(F("t telemetry: ms, x mm, v mm/s, angle deg (0 up), u m/s^2, mode (0 swing, 1 balance)"));
 }
 
@@ -482,9 +440,6 @@ static void commands() {
     switch (ch) {
       case '?': help(); break;
       case 'h': state = IDLE; home(); break;
-#if SINGLE_SWITCH
-      case 'b': state = IDLE; spanCalibrate(); break;
-#endif
       case 'c': calibrate(); break;
       case 'd': directionTest(); break;
       case 'f': pivotTest(); break;
