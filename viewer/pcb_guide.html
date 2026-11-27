@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>3D-Printed Copper-Tape PCB &amp; Jig Guide</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #0c1017; color: #ecf1f8; font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 14px 16px 24px; }
+  .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; border-bottom: 1px solid #28344a; padding-bottom: 10px; margin-bottom: 12px; }
+  .title { font-size: 16px; font-weight: 700; margin: 0; }
+  .sub { color: #93a3ba; font-size: 12px; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+  button { font: inherit; padding: 5px 10px; border: 1px solid #28344a; background: #1a2232; color: #ecf1f8; border-radius: 6px; cursor: pointer; }
+  button:hover { border-color: #f04d10; }
+  button.on { background: #f04d10; color: #fff; border-color: #f04d10; font-weight: 600; }
+  .card { background: #131924; border: 1px solid #28344a; border-radius: 8px; padding: 12px; }
+  canvas { width: 100%; height: 340px; display: block; border-radius: 6px; border: 1px solid #28344a; background: #0b1220; }
+  .steps { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; }
+  .ctrl { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
+  .caption { font-weight: 600; color: #ecf1f8; }
+  .muted { color: #93a3ba; font-size: 12px; }
+  input[type=range] { flex: 1; min-width: 140px; accent-color: #f04d10; }
+  .imgbox img { width: 100%; height: auto; display: block; border-radius: 6px; border: 1px solid #28344a; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #28344a; }
+  th { background: #1a2232; color: #93a3ba; font-weight: 600; }
+  .pill { display: inline-block; padding: 2px 7px; border-radius: 99px; font-size: 11px; font-weight: 600; }
+  .p-uncut { background: rgba(224,49,49,.22); color: #ffa8a8; }
+  .p-half { background: rgba(47,179,68,.22); color: #8ce99a; }
+  .p-quarter { background: rgba(245,159,0,.22); color: #ffd43b; }
+  .dl-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+  .dl { display: inline-block; padding: 6px 11px; border-radius: 6px; background: #f04d10; color: #fff; text-decoration: none; font-weight: 600; font-size: 12px; }
+  .dl:hover { opacity: .9; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div>
+      <h1 class="title">3D-Printed Copper-Tape PCB &amp; 2-Stage Slitting Jig</h1>
+      <div class="sub">Arduino Nano + StepStick (TMC2209 / DRV8825) + 600 P/R Optical Encoder — 2.0 mm PETG</div>
+    </div>
+    <div class="tabs" id="main-tabs">
+      <button class="on" data-tab="anim">Animated Jig &amp; Tape Guide</button>
+      <button data-tab="solder">Solder Map (T01–T34)</button>
+      <button data-tab="comp">Component Map</button>
+      <button data-tab="cut">Cut List &amp; .3MF Files</button>
+    </div>
+  </div>
+
+  <div id="tab-anim" class="card">
+    <div class="steps" id="step-tabs"></div>
+    <canvas id="stage"></canvas>
+    <div class="ctrl">
+      <div class="caption" id="caption"></div>
+      <div class="muted" id="step-badge"></div>
+    </div>
+    <div class="ctrl">
+      <div style="display:flex;gap:6px;">
+        <button id="prev-btn" type="button">Prev</button>
+        <button id="play-btn" type="button" class="on">Pause</button>
+        <button id="next-btn" type="button">Next</button>
+      </div>
+      <input id="scrubber" type="range" min="0" max="1000" value="0">
+      <label class="muted" style="display:flex;align-items:center;gap:5px;cursor:pointer;">
+        <input id="auto-chk" type="checkbox" checked> Auto-next
+      </label>
+    </div>
+  </div>
+
+  <div id="tab-solder" class="card imgbox" hidden>
+    <div class="muted" style="margin-bottom:8px;">Print face up (2.0 mm PETG). Lay copper strips T01–T34 into the recessed channels, burnish flat, and solder every overlap seam.</div>
+    <img src="../pcb/pcb_solder_side.png" alt="PCB Solder / Copper-Tape Side">
+  </div>
+
+  <div id="tab-comp" class="card imgbox" hidden>
+    <div class="muted" style="margin-bottom:8px;">Print-bed face. Insert headers with Nano &amp; StepStick plugged in for square alignment; match engraved + / - and EN / VMOT marks.</div>
+    <img src="../pcb/pcb_component_side.png" alt="PCB Component Side">
+  </div>
+
+  <div id="tab-cut" class="card" hidden>
+    <div class="dl-row">
+      <a class="dl" href="../pcb/pendulum_pcb_kobra_s1_petg.3mf" download>Download Kobra S1 PETG (.3mf — 72.5 g, 2.8 h)</a>
+      <a class="dl" href="../pcb/pendulum_pcb_kobra_x_petg.3mf" download>Download Kobra X PETG (.3mf — 72.5 g, 2.9 h)</a>
+    </div>
+    <div id="cut-totals" class="muted">Loading cut list…</div>
+    <table>
+      <thead><tr><th>Strip</th><th>Net</th><th>Tape Width</th><th>Path (mm)</th><th>Cut Length (+margin)</th><th>45° Folds</th></tr></thead>
+      <tbody id="cut-body"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const tabBtns = document.querySelectorAll('#main-tabs button');
+const tabPanels = { anim: 'tab-anim', solder: 'tab-solder', comp: 'tab-comp', cut: 'tab-cut' };
+tabBtns.forEach(b => b.onclick = () => {
+  tabBtns.forEach(x => x.classList.toggle('on', x === b));
+  for (const [k, id] of Object.entries(tabPanels)) document.getElementById(id).hidden = (k !== b.dataset.tab);
+  if (b.dataset.tab === 'anim') resize();
+});
+
+fetch('../pcb/cut_list.json', { cache: 'no-store' })
+  .then(r => r.json())
+  .then(data => {
+    const tot = Object.entries(data.totals_mm).map(([k, v]) => `${k}: ${v} mm`).join('  |  ');
+    document.getElementById('cut-totals').textContent = `Totals from 6.35 mm roll — ${tot}`;
+    const tb = document.getElementById('cut-body');
+    for (const s of data.strips) {
+      const cls = s.cut_type.includes('uncut') ? 'p-uncut' : (s.cut_type.includes('1/2') ? 'p-half' : 'p-quarter');
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td><strong>${s.id}</strong></td><td>${s.net}</td><td><span class="pill ${cls}">${s.cut_type}</span></td><td>${s.path_mm}</td><td><strong>${s.cut_mm} mm</strong></td><td>${s.folds}</td>`;
+      tb.appendChild(tr);
+    }
+  })
+  .catch(() => { document.getElementById('cut-totals').textContent = 'Run serve_viewer.py to load cut_list.json.'; });
+
+const STEPS = [
+  { label: '1. Jig Stage 1', caption: 'Feed 6.35 mm tape (backing ON) into Trough 1 (1 notch), snap guide on pegs, slice -> two 3.17 mm halves.' },
+  { label: '2. Jig Stage 2', caption: 'Drop a 3.17 mm half into snug Trough 2 (2 notches), slice dead-center -> two drift-free 1.58 mm strips.' },
+  { label: '3. Stick & Burnish', caption: 'Peel backing, drop strip between 0.6 mm PETG ribs, and sweep the burnisher flat against the 1.4 mm floor.' },
+  { label: '4. 45° Corner Fold', caption: 'Never cut 90° corners: fold 45° back, then fold forward into the new channel for unbroken copper.' },
+  { label: '5. Solder & Pin Collar', caption: 'Solder 3 mm overlaps, poke foil from component side with a needle, seat 0.9 mm-proud pins, solder 1-1.5 s.' },
+  { label: '6. Zip-Tie & Meter', caption: 'Cinch cables through ZIP slots so pulling never peels copper; verify OL shorts & <0.5 Ω continuity.' }
+];
+
+let step = 0, progress = 0, playing = true, lastTs = 0;
+const STEP_MS = 5600;
+const canvas = document.getElementById('stage'), ctx = canvas.getContext('2d');
+const stepTabs = document.getElementById('step-tabs'), captionEl = document.getElementById('caption'),
+      badgeEl = document.getElementById('step-badge'), playBtn = document.getElementById('play-btn'),
+      scrubber = document.getElementById('scrubber'), autoChk = document.getElementById('auto-chk');
+
+const clamp = (v, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, v));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const ease = x => x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
+const lerp = (a, b, t) => a + (b - a) * t;
+
+const C = {
+  bg: '#0b1220', panel: '#141c2c', fg: '#ecf1f8', muted: '#93a3ba',
+  petg: '#14b8a6', petgDark: '#0f766e', guide: '#f59e0b',
+  copper: '#d97706', copperHi: '#f59e0b', paper: '#cbd5e1',
+  solder: '#cbd5e1', flux: '#fde047', ok: '#2fb344', warn: '#f59f00',
+  accent: '#38bdf8', steel: '#93a3ba', ironTip: '#f04d10'
+};
+
+function syncUI() {
+  stepTabs.innerHTML = '';
+  STEPS.forEach((s, i) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = s.label;
+    if (i === step) b.className = 'on';
+    b.onclick = () => { step = i; progress = 0; syncUI(); draw(); };
+    stepTabs.appendChild(b);
+  });
+  captionEl.textContent = STEPS[step].caption;
+  badgeEl.textContent = `${step + 1} / ${STEPS.length}`;
+  scrubber.value = Math.round(progress * 1000);
+  playBtn.textContent = playing ? 'Pause' : 'Play';
+}
+
+function resize() {
+  const dpr = Math.max(1, window.devicePixelRatio || 1);
+  const r = canvas.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  canvas.width = Math.round(r.width * dpr);
+  canvas.height = Math.round(r.height * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  draw();
+}
+
+function rr(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
+function txt(str, x, y, col, align = 'left', size = 12, bold = false) {
+  ctx.fillStyle = col; ctx.font = `${bold ? '600 ' : ''}${size}px system-ui, -apple-system, sans-serif`;
+  ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.fillText(str, x, y);
+}
+function arrow(x0, y0, x1, y1, col) {
+  ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+  const a = Math.atan2(y1 - y0, x1 - x0); ctx.fillStyle = col;
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 - 7 * Math.cos(a - 0.45), y1 - 7 * Math.sin(a - 0.45));
+  ctx.lineTo(x1 - 7 * Math.cos(a + 0.45), y1 - 7 * Math.sin(a + 0.45)); ctx.closePath(); ctx.fill();
+}
+
+function drawJigScene(W, H, p, stage2) {
+  const split = Math.min(390, W * 0.46);
+  rr(12, 12, split - 18, H - 24, 8); ctx.fillStyle = C.panel; ctx.fill();
+  rr(split + 4, 12, W - split - 16, H - 24, 8); ctx.fill();
+  const cx = (12 + split - 6) / 2, baseY = H - 72, baseW = 210, baseH = 40;
+  const troughW = stage2 ? 66 : 116, troughD = 16;
+  const kTape = ease(seg(p, 0.02, 0.24)), kGuide = ease(seg(p, 0.24, 0.44)) - ease(seg(p, 0.80, 0.96));
+  const kBlade = ease(seg(p, 0.46, 0.76)), kSplit = ease(seg(p, 0.76, 0.96));
+  txt(stage2 ? 'END VIEW: Trough 2 (3.40 mm snug)' : 'END VIEW: Trough 1 (6.55 mm)', cx, 28, C.fg, 'center', 12, true);
+
+  ctx.fillStyle = C.petgDark;
+  ctx.beginPath();
+  ctx.moveTo(cx - baseW / 2, baseY); ctx.lineTo(cx - troughW / 2, baseY);
+  ctx.lineTo(cx - troughW / 2, baseY + troughD); ctx.lineTo(cx - 5, baseY + troughD);
+  ctx.lineTo(cx - 5, baseY + troughD + 7); ctx.lineTo(cx + 5, baseY + troughD + 7);
+  ctx.lineTo(cx + 5, baseY + troughD); ctx.lineTo(cx + troughW / 2, baseY + troughD);
+  ctx.lineTo(cx + troughW / 2, baseY); ctx.lineTo(cx + baseW / 2, baseY);
+  ctx.lineTo(cx + baseW / 2, baseY + baseH); ctx.lineTo(cx - baseW / 2, baseY + baseH);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = C.petg;
+  ctx.fillRect(cx - baseW / 2 + 12, baseY - 26, 12, 26);
+  ctx.fillRect(cx + baseW / 2 - 24, baseY - 26, 12, 26);
+
+  if (stage2 && kTape > 0.7) {
+    arrow(cx - troughW / 2 - 24, baseY + 8, cx - troughW / 2 - 2, baseY + 8, C.ok);
+    arrow(cx + troughW / 2 + 24, baseY + 8, cx + troughW / 2 + 2, baseY + 8, C.ok);
+    txt('No drift!', cx, baseY + baseH + 14, C.ok, 'center', 12, true);
+  } else txt('Relief groove', cx, baseY + baseH + 14, C.muted, 'center', 12);
+
+  const tapeW = troughW - 6, tapeY = lerp(baseY - 40, baseY + troughD - 9, kTape), gap = kSplit * 8;
+  if (kBlade < 0.35) {
+    ctx.fillStyle = C.paper; ctx.fillRect(cx - tapeW / 2, tapeY + 4, tapeW, 5);
+    ctx.fillStyle = C.copperHi; ctx.fillRect(cx - tapeW / 2, tapeY, tapeW, 4);
+  } else {
+    const hw = tapeW / 2;
+    for (const s of [-1, 1]) {
+      const sx = s < 0 ? cx - hw - gap : cx + gap;
+      ctx.fillStyle = C.paper; ctx.fillRect(sx, tapeY + 4, hw, 5);
+      ctx.fillStyle = C.copperHi; ctx.fillRect(sx, tapeY, hw, 4);
+    }
+  }
+
+  const gY = lerp(baseY - 102, baseY - 32, kGuide), slotGap = 9;
+  ctx.fillStyle = C.guide;
+  ctx.fillRect(cx - baseW / 2, gY, baseW / 2 - slotGap / 2, 32);
+  ctx.fillRect(cx + slotGap / 2, gY, baseW / 2 - slotGap / 2, 32);
+  ctx.fillStyle = C.panel;
+  ctx.fillRect(cx - baseW / 2 + 11, gY, 14, 32); ctx.fillRect(cx + baseW / 2 - 25, gY, 14, 32);
+  txt('Guide', cx - 55, gY + 16, '#0f172a', 'center', 12, true);
+
+  if (kBlade > 0 && kBlade < 0.96) {
+    const bTipY = lerp(gY - 36, baseY + troughD + 5, Math.sin(kBlade * Math.PI));
+    ctx.fillStyle = C.steel;
+    ctx.beginPath(); ctx.moveTo(cx - 2, bTipY - 46); ctx.lineTo(cx + 3, bTipY - 46);
+    ctx.lineTo(cx + 1, bTipY); ctx.lineTo(cx - 1, bTipY); ctx.closePath(); ctx.fill();
+  }
+
+  const rx = split + 28, rw = W - split - 52, ry = 56, rh = H - 106;
+  txt(stage2 ? 'TOP VIEW: Feed 3.17 mm -> 2 x 1.58 mm' : 'TOP VIEW: Feed 6.35 mm -> 2 x 3.17 mm', rx + rw / 2, 28, C.fg, 'center', 12, true);
+  rr(rx, ry, rw, rh, 8); ctx.fillStyle = C.petgDark; ctx.fill();
+  const trY = [ry + 32, ry + rh / 2, ry + rh - 32], trH = [28, 16, 28], active = stage2 ? 1 : 0;
+  for (let i = 0; i < 3; i++) { ctx.fillStyle = i === active ? C.bg : C.panel; ctx.fillRect(rx + 6, trY[i] - trH[i] / 2, rw - 12, trH[i]); }
+  const stripLen = lerp(32, rw - 18, kTape), ay = trY[active], ah = trH[active] - 4;
+  if (kBlade < 0.4) { ctx.fillStyle = C.copperHi; ctx.fillRect(rx + 9, ay - ah / 2, stripLen, ah); }
+  else {
+    const sg = 1.5 + kSplit * 3; ctx.fillStyle = C.copperHi;
+    ctx.fillRect(rx + 9, ay - ah / 2, stripLen, ah / 2 - sg / 2);
+    ctx.fillRect(rx + 9, ay + sg / 2, stripLen, ah / 2 - sg / 2);
+  }
+  if (kGuide > 0.05) {
+    ctx.save(); ctx.globalAlpha = 0.72 * kGuide; rr(rx, ry, rw, rh, 8); ctx.fillStyle = C.guide; ctx.fill(); ctx.restore();
+    ctx.fillStyle = C.bg; ctx.fillRect(rx + 28, ay - 2, rw - 56, 4);
+  }
+  ctx.fillStyle = C.fg;
+  for (let t = 0; t <= 10; t++) { const tx = rx + 20 + (rw - 40) * (t / 10); ctx.fillRect(tx - 1, ry + rh - (t % 5 === 0 ? 11 : 7), 2, t % 5 === 0 ? 11 : 7); }
+  txt('10 mm ruler ticks (measure strip length)', rx + rw / 2, ry + rh + 14, C.muted, 'center', 12);
+  if (kBlade > 0.05 && kBlade < 0.95) { const bx = lerp(rx + 32, rx + rw - 32, kBlade); ctx.fillStyle = C.fg; ctx.beginPath(); ctx.arc(bx, ay, 5, 0, 7); ctx.fill(); txt('Slice!', bx, ay - 16, C.warn, 'center', 12, true); }
+  if (kSplit > 0.25) txt(stage2 ? '2 x 1.58 mm ready!' : '2 x 3.17 mm ready!', rx + rw / 2, ry + rh - 28, C.ok, 'center', 12, true);
+}
+
+function drawBurnishScene(W, H, p) {
+  const split = Math.min(390, W * 0.45);
+  rr(12, 12, split - 18, H - 24, 8); ctx.fillStyle = C.panel; ctx.fill();
+  rr(split + 4, 12, W - split - 16, H - 24, 8); ctx.fill();
+  const kPeel = ease(seg(p, 0.04, 0.34)), kDrop = ease(seg(p, 0.30, 0.54)), kSweep = ease(seg(p, 0.56, 0.94));
+  const cx = (12 + split - 6) / 2, flY = H - 78;
+  txt('CHANNEL CROSS-SECTION (2.0 mm)', cx, 28, C.fg, 'center', 12, true);
+  ctx.fillStyle = C.petgDark; ctx.fillRect(cx - 110, flY, 220, 34);
+  ctx.fillStyle = C.petg; ctx.fillRect(cx - 110, flY - 22, 70, 22); ctx.fillRect(cx + 40, flY - 22, 70, 22);
+  txt('0.6 mm PETG wall', cx - 75, flY - 34, C.muted, 'center', 12); txt('1.4 mm floor', cx, flY + 17, '#fff', 'center', 12, true);
+  const ty = lerp(flY - 68, flY - 8, kDrop);
+  ctx.fillStyle = C.copperHi; ctx.fillRect(cx - 35, ty, 70, 8);
+  if (kPeel < 0.95) { ctx.fillStyle = C.paper; ctx.fillRect(cx - 35 + kPeel * 55, ty + 8 + kPeel * 18, 70, 5); if (kDrop < 0.2) txt('Peel liner', cx + 45, ty + 20, C.muted, 'left', 12); }
+  if (kSweep > 0.02 && kSweep < 0.98) { const by = lerp(flY - 82, flY - 24, Math.sin(kSweep * Math.PI)); ctx.fillStyle = C.steel; ctx.fillRect(cx - 24, by - 46, 48, 38); }
+
+  const rx = split + 28, rw = W - split - 52, ry = 56, rh = H - 100;
+  txt('TOP VIEW: Burnish Tape Flat', rx + rw / 2, 28, C.fg, 'center', 12, true);
+  rr(rx, ry, rw, rh, 8); ctx.fillStyle = C.petgDark; ctx.fill();
+  const chY = ry + rh / 2;
+  ctx.fillStyle = C.bg; ctx.fillRect(rx + 18, chY - 14, rw - 36, 28);
+  ctx.fillStyle = C.copper; ctx.fillRect(rx + 22, chY - 10, rw - 44, 20);
+  const bx = lerp(rx + 30, rx + rw - 60, kSweep);
+  ctx.fillStyle = C.copperHi; ctx.fillRect(rx + 22, chY - 8, Math.max(0, bx - (rx + 22)), 16);
+  ctx.save(); ctx.translate(bx, chY - 18); ctx.rotate(-0.35);
+  rr(0, -10, 84, 20, 4); ctx.fillStyle = C.steel; ctx.fill(); txt('Burnisher', 42, 0, '#0f172a', 'center', 12, true); ctx.restore();
+  txt(kSweep > 0.7 ? 'Firm adhesion ready!' : 'Use 1.4 mm chisel end', rx + rw / 2, ry + rh + 14, kSweep > 0.7 ? C.ok : C.muted, 'center', 12, true);
+}
+
+function drawFoldScene(W, H, p) {
+  rr(12, 12, W - 24, H - 24, 8); ctx.fillStyle = C.panel; ctx.fill();
+  txt('CONTINUOUS 45° CORNER FOLD (ZERO SPLICE RESISTANCE)', W / 2, 30, C.fg, 'center', 12, true);
+  const cx = W * 0.42, cy = H * 0.35, cw = 32;
+  ctx.fillStyle = C.petgDark; rr(cx - 210, cy - 34, 270, 220, 10); ctx.fill();
+  ctx.fillStyle = C.bg; ctx.fillRect(cx - 190, cy - cw / 2, 190 + cw / 2, cw); ctx.fillRect(cx - cw / 2, cy - cw / 2, cw, 175);
+  const kLay = ease(seg(p, 0.04, 0.32)), kBack = ease(seg(p, 0.34, 0.60)), kTurn = ease(seg(p, 0.62, 0.90));
+  ctx.fillStyle = C.copperHi; ctx.fillRect(cx - 190, cy - 11, lerp(30, 190, kLay), 22);
+  if (kLay >= 0.98 && kTurn < 0.5) {
+    const upLen = lerp(0, 75, kBack) * (1 - seg(p, 0.62, 0.72));
+    if (upLen > 2) {
+      ctx.fillStyle = C.copper; ctx.fillRect(cx - 11, cy - 11 - upLen, 22, upLen);
+      ctx.fillStyle = C.flux; ctx.beginPath(); ctx.moveTo(cx - 11, cy - 11); ctx.lineTo(cx + 11, cy - 11); ctx.lineTo(cx + 11, cy + 11); ctx.closePath(); ctx.fill();
+    }
+  }
+  if (kTurn > 0.02) {
+    ctx.fillStyle = C.copperHi; ctx.fillRect(cx - 11, cy - 11, 22, lerp(0, 145, kTurn) + 11);
+    ctx.strokeStyle = C.ok; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(cx - 11, cy - 11); ctx.lineTo(cx + 11, cy + 11); ctx.stroke();
+  }
+  const rx = W * 0.60;
+  [
+    { t: '1. Stick straight to corner', done: kLay > 0.9 },
+    { t: '2. Fold back 45° & crease', done: kBack > 0.85 },
+    { t: '3. Fold forward into turn', done: kTurn > 0.85 },
+    { t: 'Unbroken copper path!', done: kTurn > 0.92 }
+  ].forEach((it, idx) => {
+    const yy = 94 + idx * 46;
+    rr(rx, yy - 16, W - rx - 30, 32, 6); ctx.fillStyle = it.done ? '#14532d' : C.bg; ctx.fill();
+    txt((it.done ? '✓ ' : '○ ') + it.t, rx + 12, yy, it.done ? C.ok : C.muted, 'left', 12, it.done);
+  });
+}
+
+function drawSolderScene(W, H, p) {
+  const split = W * 0.48;
+  rr(12, 12, split - 18, H - 24, 8); ctx.fillStyle = C.panel; ctx.fill();
+  rr(split + 4, 12, W - split - 16, H - 24, 8); ctx.fill();
+  const lx = (12 + split - 6) / 2, ly = H * 0.56;
+  txt('T-JUNCTION: Solder 3 mm Overlap', lx, 28, C.fg, 'center', 12, true);
+  ctx.fillStyle = C.copper; ctx.fillRect(lx - 110, ly - 16, 220, 32);
+  ctx.fillStyle = C.copperHi; ctx.fillRect(lx - 14, ly - 12, 28, 90);
+  const kFlux = ease(seg(p, 0.08, 0.25)), kTin = ease(seg(p, 0.35, 0.72));
+  if (kFlux > 0 && kTin < 0.9) { ctx.save(); ctx.globalAlpha = 0.45 * kFlux * (1 - kTin); ctx.fillStyle = C.flux; ctx.beginPath(); ctx.arc(lx, ly, 22, 0, 7); ctx.fill(); ctx.restore(); txt('Dab flux', lx + 30, ly - 28, C.warn, 'left', 12, true); }
+  if (kTin > 0.02) { ctx.fillStyle = C.solder; rr(lx - 16, ly - 14, 32 * kTin, 28, 6); ctx.fill(); }
+  if (p > 0.28 && p < 0.78) {
+    const ix = lerp(lx + 75, lx + 8, ease(seg(p, 0.28, 0.44))) + (p > 0.65 ? (p - 0.65) * 400 : 0);
+    const iy = lerp(ly - 65, ly - 6, ease(seg(p, 0.28, 0.44))) - (p > 0.65 ? (p - 0.65) * 320 : 0);
+    ctx.strokeStyle = C.ironTip; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(ix, iy); ctx.lineTo(ix + 58, iy - 52); ctx.stroke();
+    txt('1.5 s touch', lx - 84, ly - 48, C.ironTip, 'left', 12, true);
+  }
+  if (kTin > 0.85) txt('Zero adhesive resistance!', lx, ly + 96, C.ok, 'center', 12, true);
+
+  const rx = (split + 4 + W - 12) / 2, rBase = H - 92;
+  txt('PIN COLLAR: Needle + 0.9 mm Proud Pin', rx, 28, C.fg, 'center', 12, true);
+  ctx.fillStyle = C.petgDark; ctx.fillRect(rx - 110, rBase, 92, 34); ctx.fillRect(rx + 18, rBase, 92, 34);
+  ctx.fillStyle = C.petg; ctx.fillRect(rx - 110, rBase - 16, 50, 16); ctx.fillRect(rx + 60, rBase - 16, 50, 16);
+  ctx.fillStyle = C.copperHi; ctx.fillRect(rx - 58, rBase - 6, 116, 6);
+  const kPoke = ease(seg(p, 0.05, 0.34)), kPin = ease(seg(p, 0.36, 0.62)), kSol = ease(seg(p, 0.66, 0.94));
+  if (kPoke > 0 && kPin < 0.4) {
+    const ny = lerp(rBase + 68, rBase - 24, Math.sin(kPoke * Math.PI));
+    ctx.strokeStyle = C.steel; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(rx, ny + 44); ctx.lineTo(rx, ny); ctx.stroke();
+    txt('Poke from bottom', rx + 24, rBase + 54, C.muted, 'left', 12);
+  }
+  if (kPoke > 0.45) { ctx.fillStyle = C.bg; ctx.fillRect(rx - 12, rBase - 7, 24, 8); ctx.fillStyle = C.copperHi; ctx.fillRect(rx - 16, rBase - 12, 5, 8); ctx.fillRect(rx + 11, rBase - 12, 5, 8); }
+  if (kPin > 0.02) {
+    const pyTop = lerp(rBase + 25, rBase - 36, kPin);
+    ctx.fillStyle = '#eab308'; ctx.fillRect(rx - 7, pyTop, 14, (rBase + 58) - pyTop);
+    ctx.fillStyle = '#334155'; ctx.fillRect(rx - 22, rBase + 34, 44, 22);
+    if (kPin > 0.85) txt('0.9 mm proud!', rx + 24, rBase - 34, C.accent, 'left', 12, true);
+  }
+  if (kSol > 0.05) {
+    ctx.fillStyle = C.solder; ctx.beginPath();
+    ctx.moveTo(rx - 22 * kSol, rBase - 6); ctx.lineTo(rx - 7, rBase - 6 - 18 * kSol);
+    ctx.lineTo(rx + 7, rBase - 6 - 18 * kSol); ctx.lineTo(rx + 22 * kSol, rBase - 6); ctx.closePath(); ctx.fill();
+    if (kSol > 0.85) txt('Clear of PETG walls!', rx, rBase + 74, C.ok, 'center', 12, true);
+  }
+}
+
+function drawStrainScene(W, H, p) {
+  const split = W * 0.50;
+  rr(12, 12, split - 18, H - 24, 8); ctx.fillStyle = C.panel; ctx.fill();
+  rr(split + 4, 12, W - split - 16, H - 24, 8); ctx.fill();
+  const lx = (12 + split - 6) / 2, ly = H * 0.52;
+  txt('STRAIN RELIEF: Zip-Tie Slots', lx, 28, C.fg, 'center', 12, true);
+  rr(lx - 115, ly - 62, 230, 130, 10); ctx.fillStyle = C.petgDark; ctx.fill();
+  ctx.fillStyle = C.copperHi; ctx.fillRect(lx - 90, ly - 24, 54, 48);
+  ctx.fillStyle = '#334155'; ctx.fillRect(lx - 82, ly - 16, 38, 32);
+  ctx.fillStyle = C.bg; ctx.fillRect(lx + 24, ly - 32, 34, 12); ctx.fillRect(lx + 24, ly + 20, 34, 12);
+  const kCinch = ease(seg(p, 0.10, 0.55)), kTug = Math.sin(seg(p, 0.62, 0.96) * Math.PI * 2) * 8;
+  ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 7; ctx.beginPath();
+  ctx.moveTo(lx - 62, ly - 4); ctx.bezierCurveTo(lx - 10, ly - 4, lx + 12, ly, lx + 42, ly);
+  ctx.lineTo(lx + 115 + kTug, ly + kTug * 0.4); ctx.stroke();
+  const zw = lerp(38, 12, kCinch);
+  ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 4; rr(lx + 34, ly - zw / 2 - 4, 14, zw + 8, 4); ctx.stroke();
+  if (kCinch > 0.8) txt('Pad feels 0 N pull!', lx, ly + 92, C.ok, 'center', 12, true);
+
+  const rx = split + 20, rw = W - split - 40;
+  txt('MULTIMETER CHECK (BOARDS OUT!)', rx + rw / 2, 28, C.fg, 'center', 12, true);
+  [
+    { k: 'VMOT (19V) <-> GND', v: 'OL (open)', t: 0.15 },
+    { k: '5V <-> GND', v: 'OL (open)', t: 0.35 },
+    { k: '2B / 2A / 1A / 1B', v: 'OL (no bridges)', t: 0.55 },
+    { k: 'Header <-> Socket pin', v: '< 0.5 Ω PASS', t: 0.78 }
+  ].forEach((c, i) => {
+    const yy = 84 + i * 50, ok = p >= c.t;
+    rr(rx, yy - 17, rw, 36, 6); ctx.fillStyle = ok ? '#14532d' : C.bg; ctx.fill();
+    txt(c.k, rx + 12, yy + 1, C.fg, 'left', 12, true);
+    txt(ok ? c.v : '...', rx + rw - 12, yy + 1, ok ? C.ok : C.muted, 'right', 12, true);
+  });
+}
+
+function draw() {
+  const W = canvas.clientWidth, H = canvas.clientHeight;
+  if (!W || !H) return;
+  ctx.clearRect(0, 0, W, H); ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
+  if (step === 0) drawJigScene(W, H, progress, false);
+  else if (step === 1) drawJigScene(W, H, progress, true);
+  else if (step === 2) drawBurnishScene(W, H, progress);
+  else if (step === 3) drawFoldScene(W, H, progress);
+  else if (step === 4) drawSolderScene(W, H, progress);
+  else drawStrainScene(W, H, progress);
+}
+
+function tick(ts) {
+  if (!lastTs) lastTs = ts;
+  const dt = ts - lastTs; lastTs = ts;
+  if (playing) {
+    progress += dt / STEP_MS;
+    if (progress >= 1) {
+      if (autoChk.checked) { step = (step + 1) % STEPS.length; progress = 0; syncUI(); }
+      else progress %= 1;
+    }
+    scrubber.value = Math.round(progress * 1000);
+  }
+  draw();
+  requestAnimationFrame(tick);
+}
+
+playBtn.onclick = () => { playing = !playing; syncUI(); };
+document.getElementById('prev-btn').onclick = () => { step = (step - 1 + STEPS.length) % STEPS.length; progress = 0; syncUI(); draw(); };
+document.getElementById('next-btn').onclick = () => { step = (step + 1) % STEPS.length; progress = 0; syncUI(); draw(); };
+scrubber.oninput = () => { progress = scrubber.value / 1000; playing = false; syncUI(); draw(); };
+window.addEventListener('resize', resize);
+syncUI(); resize(); requestAnimationFrame(tick);
+</script>
+</body>
+</html>

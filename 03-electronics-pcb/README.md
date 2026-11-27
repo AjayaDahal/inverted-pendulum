@@ -1,0 +1,8 @@
+# 03 — Electronics & Copper-Tape PCB
+
+- **Controller:** Arduino Nano (classic ATmega328)
+- **Stepper driver:** Universal 16-pin Pololu StepStick socket (`TMC2209` recommended, or `DRV8825` / `A4988`) at `1/16` microstep, `1.5 A`, `19 V` supply + `47–100 µF ≥ 25 V` cap
+- **Angle sensor:** `600 P/R` QSYZAIL optical encoder (`D2 = A`, `D3 = B`, with two external `2.2–4.7 kΩ` pull-ups)
+- **Limit switch:** Single-switch `-x` homing + soft limit, or carriage-mounted symmetric dual-sided striker (`±234 mm`)
+
+All PCB CAD (`pendulum_pcb.stl`), 2-stage zero-drift slitting jig (`tape_slit_base.stl`, `tape_slit_guide.stl`), burnisher, DRC (`82` holes, `34` strips), cut list (`pcb/cut_list.json`), diagrams, and Kobra S1 / Kobra X PETG plates live in [`pcb/`](../pcb/README.md).

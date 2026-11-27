@@ -162,12 +162,15 @@ python scripts/capture.py          # re-render renders/ (headless Edge or Chrome
 `build_all.py` needs Anycubic Slicer Next 2.0.0.3: set `PENDULUM_SLICER` if it is not at the
 default Windows path, or pass `--no-slice` to rebuild without slicing.
 
-## Repository
+## Repository (Mach-X layout)
 
 | Path | What |
 |---|---|
+| `00-project-management/` | `STATUS`, `REQUIREMENTS`, `DECISIONS`, `PREMORTEM`, `TOOLCHAIN` |
+| `01-architecture/` – `07-viewer/` | Indexed subsystem guides (CAD, PCB, control/firmware, manufacturing, testing, viewer) |
+| `pcb/` | 3D-printed `2.0 mm` PETG copper-tape PCB, 2-stage slitting jig, cut list, diagrams, S1 & X `.3mf`s (`scripts/make_pcb.py`) |
 | `scripts/params.py` | every dimension, in one file |
-| `scripts/structure.py` | the 21 printed parts (build123d) |
+| `scripts/structure.py` | the 22 printed parts (build123d) |
 | `scripts/vitamins.py`, `hardware.py` | the bought parts and every screw, as models |
 | `scripts/asbuilt.py` | the machine as built, modelled from the photos, with its findings |
 | `scripts/sim.py` | the cart-pole model and the controller: kick, swing-up, catch, LQR with integral action |
@@ -177,5 +180,5 @@ default Windows path, or pass `--no-slice` to rebuild without slicing.
 | `parts/` | STLs (assembly, print-ready, bought parts, as built), the STEP, `assembly.json`, `sim.json` |
 | `3mf/`, `gcode/` | the slicer projects and their G-code |
 | `slicer_profiles/` | Kobra S1 printer, process and filament settings |
-| `viewer/` | the three.js viewer |
+| `viewer/` | the offline Mach-X three.js Engineering Inspector (`vendor/`, `app.js`, `style.css`, `pcb_guide.html`) |
 | `renders/` | pictures and animations |

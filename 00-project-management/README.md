@@ -1,0 +1,15 @@
+# 00 — Project Management (Inverted Pendulum v1.1)
+
+Program governance, requirements (`RIP-01…12`), architecture decisions (`DIP-01…08`), verification gate (`check_parts.py`), premortem (`P1–P17`, `R1–R15`, `PCB-1…7`), and toolchain — organized to match the Mach-X engineering standard.
+
+| Document | Purpose |
+|---|---|
+| [STATUS.md](STATUS.md) | Current program status, `11/11` gate PASS, printed mechanics + PETG copper-tape PCB status |
+| [REQUIREMENTS.md](REQUIREMENTS.md) | Formal requirements (`RIP-01…12`) traced to automated verification checks |
+| [DECISIONS.md](DECISIONS.md) | Key mechanical, electronics, and firmware design decisions (`DIP-01…08`) |
+| [PREMORTEM.md](PREMORTEM.md) | Index of machine premortem (`P1–P17`), print audit (`R1–R15`), and PCB premortem (`PCB-1…7`) |
+| [TOOLCHAIN.md](TOOLCHAIN.md) | Deterministic build pipeline (`params.py` → STLs → 3MF/G-code → `pcb/` → `viewer/` → gate) |
+| [BOM.md](../BOM.md) | Full bill of materials (printed parts, existing machine hardware, fasteners) |
+| [DESIGN.md](../DESIGN.md) | Detailed mechanical, control, and firmware specification |
+| [REPORT.md](../REPORT.md) | As-built (`v0`) audit, measurements (`M1–M7`), and premortem (`P1–P17`, `R1–R15`) |
+| [tracker.md](../tracker.md) | Print list, masses, times, and build status |

@@ -21,7 +21,14 @@ import urllib.parse
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 OUT = os.path.join(ROOT, "renders")
-GET_OK = re.compile(r"/viewer(/(index\.html|manifest\.json)?)?|/parts/(assembly|vitamins|as_built|print_ready)/[A-Za-z0-9_\-]+\.stl")
+GET_OK = re.compile(
+    r"/viewer(/(index\.html|style\.css|app\.js|manifest\.json|pcb_guide\.html)?)?"
+    r"|/viewer/vendor/(three\.module\.js|LICENSE|addons/(OrbitControls|STLLoader)\.js)"
+    r"|/parts/(assembly|vitamins|as_built|print_ready)/[A-Za-z0-9_\-]+\.stl"
+    r"|/pcb/[A-Za-z0-9_\-]+\.(stl|png|json|3mf)"
+    r"|/renders/[A-Za-z0-9_\-]+\.(png|gif)"
+    r"|/3mf/([A-Za-z0-9_\-]+/)?[A-Za-z0-9_\-]+\.3mf"
+)
 POST_OK = re.compile(r"/__capture__/([a-z0-9_\-]{1,60})\.png")
 POST_FRAME = re.compile(r"/__frame__/([a-z0-9_\-]{1,60})/(\d{1,4})\.png\?ms=(\d{1,5})")
 POST_MOVIE = re.compile(r"/__movie__/([a-z0-9_\-]{1,60})\.gif\?w=(\d{2,4})")
