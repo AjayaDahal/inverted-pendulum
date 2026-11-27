@@ -354,6 +354,20 @@ static void stopRun() {
   Serial.println(F("stopped"));
 }
 
+static void emitTelemetry(float x, float v, float th, float u, int8_t mode) {  // ms, x mm, v mm/s, angle deg, u m/s^2, mode
+  Serial.print(millis());
+  Serial.print(',');
+  Serial.print(x * 1000.0f, 1);
+  Serial.print(',');
+  Serial.print(v * 1000.0f, 0);
+  Serial.print(',');
+  Serial.print(Controller::wrap(th) * 57.29578f, 2);
+  Serial.print(',');
+  Serial.print(u, 2);
+  Serial.print(',');
+  Serial.println(mode);
+}
+
 static void controlStep() {
   if (swMinus() || swPlus()) {
     stepper->forceStop();
@@ -377,19 +391,7 @@ static void controlStep() {
   }
   float u = ctl.step(th, x, v);
   stepper->moveByAcceleration(steps(u), true);
-  if (telemetry && ++ticks % (CTL_HZ / 25) == 0) {  // ms, x mm, v mm/s, angle deg, u m/s^2, mode
-    Serial.print(millis());
-    Serial.print(',');
-    Serial.print(x * 1000.0f, 1);
-    Serial.print(',');
-    Serial.print(v * 1000.0f, 0);
-    Serial.print(',');
-    Serial.print(Controller::wrap(th) * 57.29578f, 2);
-    Serial.print(',');
-    Serial.print(u, 2);
-    Serial.print(',');
-    Serial.println(ctl.mode);
-  }
+  if (telemetry && ++ticks % (CTL_HZ / 25) == 0) emitTelemetry(x, v, th, u, ctl.mode);
 }
 
 // ---------------------------------------------------------------- commands
@@ -524,6 +526,13 @@ void loop() {
       }
       next_us += PERIOD_US;
       controlStep();
+    }
+  } else if (telemetry && millis() - monitor_ms >= 40) {
+    monitor_ms = millis();
+    int32_t c;
+    if (readCounts(c)) {
+      emitTelemetry(stepper->getCurrentPosition() / CFG_STEPS_PER_M, 0.0f, angleFrom(c), 0.0f,
+                    state == FAULT ? -2 : -1);
     }
   } else if (monitoring && millis() - monitor_ms >= 200) {
     monitor_ms = millis();

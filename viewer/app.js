@@ -281,16 +281,18 @@ function showMode() {
 // ---- Tabs & Model views UI
 const TABS = [
   ['model', 'Model'], ['parts', 'Parts'], ['control', 'Control'],
-  ['print', 'Plates'], ['pcb', 'PCB & Jig'], ['checklist', 'Checklist']
+  ['print', 'Plates'], ['pcb', 'PCB & Jig'], ['checklist', 'Checklist'],
+  ['twin', '⚡ Digital Twin (Live Serial)', true]
 ];
 const tabsEl = $('tabs');
 function openTab(id) {
   tabsEl.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
   for (const [k] of TABS) $(k).hidden = k !== id;
 }
-TABS.forEach(([id, label], idx) => {
+TABS.forEach(([id, label, wide], idx) => {
   const b = document.createElement('button'); b.type = 'button'; b.dataset.tab = id; b.textContent = label;
   if (idx === 0) b.className = 'active';
+  if (wide) b.classList.add('tab-wide');
   b.onclick = () => openTab(id);
   tabsEl.appendChild(b);
 });
@@ -422,6 +424,395 @@ for (const g of ['parts', 'bed', 'overhang', 'air', 'clash', 'travel', 'pendulum
   const s = document.createElement('span'); s.className = 'pill pass'; s.textContent = `${g} PASS`;
   $('gate-summary').appendChild(s);
 }
+
+// ---- Live Serial Digital Twin (Web Serial + Local Bridge + Virtual Arduino Demo)
+const TWIN = {
+  kind: null, // null | 'webserial' | 'bridge' | 'demo'
+  port: null, reader: null, writer: null, keepReading: false,
+  es: null, bridgeOk: false,
+  demoTimer: null, demoState: { running: false, t: 0, x: 0, th: 180, homed: true, cal: true, tele: true, t0: 0 },
+  x: 0, v: 0, th: 180, u: 0, mode: -1, swMinus: false,
+  rxMs: 0, rxCount: 0, rxTimes: [],
+  balStart: 0, balBest: 0,
+  samples: [], // {t_ms, x, v, th, u, mode}
+  scopeDirty: false,
+  autoTmr: null,
+};
+const CSV_RE = /^\s*(\d+),(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?),(-?\d+)\s*$/;
+const INFO_RE = /x\s+(-?\d+(?:\.\d+)?)\s*mm\s*\|\s*angle\s+(-?\d+(?:\.\d+)?)\s*deg.*\|\s*switch\s+(PRESSED|ok)/i;
+const twinLogEl = $('twin-log');
+const twinScope = $('twin-scope');
+const twinSctx = twinScope ? twinScope.getContext('2d') : null;
+
+function twinLog(line) {
+  if (!twinLogEl) return;
+  const ts = new Date().toTimeString().slice(0, 8);
+  const lines = twinLogEl.textContent.split('\n');
+  if (lines.length > 160) lines.splice(0, lines.length - 160);
+  lines.push(`[${ts}] ${line}`);
+  twinLogEl.textContent = lines.join('\n');
+  twinLogEl.scrollTop = twinLogEl.scrollHeight;
+}
+
+function twinModeMeta(m) {
+  if (m === 1) return ['BALANCING', 'pass'];
+  if (m === 0) return ['SWING-UP', 'hold'];
+  if (m === -2) return ['FAULT', 'fail'];
+  return ['IDLE', 'info'];
+}
+
+function twinUpdateChrome() {
+  const active = !!TWIN.kind;
+  $('twin-hud').hidden = capture || !active;
+  $('twin-disconnect').disabled = !active;
+  $('twin-demo').classList.toggle('active', TWIN.kind === 'demo');
+  $('twin-demo').textContent = TWIN.kind === 'demo' ? '■ Stop Demo' : '▶ Virtual Demo';
+  $('twin-webserial').classList.toggle('active', TWIN.kind === 'webserial');
+  $('twin-bridge-btn').textContent = TWIN.kind === 'bridge' ? 'Stop' : 'Bridge';
+  const qt = $('quick-twin');
+  qt.classList.toggle('twin-live', TWIN.kind === 'webserial' || TWIN.kind === 'bridge');
+  qt.classList.toggle('twin-demo', TWIN.kind === 'demo');
+  const pill = $('twin-conn-pill');
+  if (!active) {
+    qt.textContent = 'Twin: OFF';
+    $('twin-conn-label').textContent = 'Disconnected';
+    pill.className = 'pill'; pill.textContent = 'OFFLINE';
+  } else if (TWIN.kind === 'demo') {
+    qt.textContent = '● Twin DEMO';
+    $('twin-conn-label').textContent = 'Virtual Arduino (25 Hz)';
+    pill.className = 'pill info'; pill.textContent = 'DEMO';
+  } else {
+    qt.textContent = '● Twin LIVE';
+    $('twin-conn-label').textContent = TWIN.kind === 'webserial' ? 'USB Web Serial (115200)' : `Local Bridge (${$('twin-port').value || 'USB'})`;
+    pill.className = 'pill pass'; pill.textContent = 'LIVE';
+  }
+}
+
+function twinApplyTelemetry(ms, x, v, th, u, mode) {
+  const now = performance.now();
+  TWIN.x = x; TWIN.v = v; TWIN.th = th; TWIN.u = u; TWIN.mode = mode;
+  TWIN.rxMs = now;
+  TWIN.rxTimes.push(now);
+  while (TWIN.rxTimes.length && now - TWIN.rxTimes[0] > 1000) TWIN.rxTimes.shift();
+  if (mode === 1) {
+    if (!TWIN.balStart) TWIN.balStart = now;
+    const dur = (now - TWIN.balStart) / 1000;
+    if (dur > TWIN.balBest) TWIN.balBest = dur;
+  } else {
+    TWIN.balStart = 0;
+  }
+  TWIN.samples.push({ t: now / 1000, ms, x, v, th, u, mode });
+  if (TWIN.samples.length > 6000) TWIN.samples.shift();
+  $('twin-samples').textContent = TWIN.samples.length;
+  TWIN.scopeDirty = true;
+
+  if (S.play) { S.play = false; $('play').classList.remove('active'); }
+  if (S.plates || S.pcb || S.v0) { S.plates = S.pcb = S.v0 = false; showMode(); }
+
+  // Update floating HUD
+  const [mLbl, mCls] = twinModeMeta(mode);
+  const hm = $('twin-hud-mode'); hm.textContent = mLbl; hm.className = `pill ${mCls}`;
+  $('twin-hud').classList.toggle('balancing', mode === 1);
+  $('twin-hud').classList.toggle('fault', mode === -2);
+  $('twin-hud-rate').textContent = `${TWIN.rxTimes.length} Hz`;
+  const balSec = TWIN.balStart ? (now - TWIN.balStart) / 1000 : 0;
+  $('twin-hud-bal').textContent = `BAL ${balSec.toFixed(1)} s` + (TWIN.balBest >= 0.5 ? ` (best ${TWIN.balBest.toFixed(1)}s)` : '');
+  $('twin-x').textContent = `${x.toFixed(1)} mm`;
+  $('twin-v').textContent = `${Math.round(v)} mm/s`;
+  $('twin-th').textContent = `${th.toFixed(1)}°`;
+  $('twin-u').textContent = `${u >= 0 ? '+' : ''}${u.toFixed(2)} m/s²`;
+
+  const xPct = Math.max(0, Math.min(100, (x + L.x_soft) / (2 * L.x_soft) * 100));
+  $('twin-rail-dot').style.left = `${xPct.toFixed(1)}%`;
+  $('twin-rail-sw').classList.toggle('pressed', TWIN.swMinus || x <= -L.x_soft);
+
+  const uNorm = Math.max(-1, Math.min(1, u / 3.54));
+  const uf = $('twin-u-fill');
+  uf.style.left = uNorm >= 0 ? '50%' : `${(50 + uNorm * 50).toFixed(1)}%`;
+  uf.style.width = `${(Math.abs(uNorm) * 50).toFixed(1)}%`;
+  uf.style.background = uNorm >= 0 ? '#2fb344' : '#f59f00';
+}
+
+function twinHandleLine(raw) {
+  const line = String(raw || '').trim();
+  if (!line) return;
+  const m = CSV_RE.exec(line);
+  if (m) {
+    twinApplyTelemetry(+m[1], +m[2], +m[3], +m[4], +m[5], +m[6]);
+    if ($('twin-raw').checked) twinLog(line);
+    return;
+  }
+  const mi = INFO_RE.exec(line);
+  if (mi) {
+    TWIN.swMinus = mi[3].toUpperCase() === 'PRESSED';
+    const mode = /FAULT/i.test(line) ? -2 : (/running/i.test(line) ? 0 : -1);
+    twinApplyTelemetry(Math.round(performance.now()), +mi[1], 0, +mi[2], 0, mode);
+  } else if (/^FAULT:/i.test(line)) {
+    TWIN.mode = -2;
+    const hm = $('twin-hud-mode'); hm.textContent = 'FAULT'; hm.className = 'pill fail';
+    $('twin-hud').classList.add('fault');
+  }
+  twinLog(line);
+}
+
+function drawTwinScope() {
+  if (!twinSctx || $('twin').hidden) return;
+  const w = twinScope.width, h = twinScope.height;
+  const ctx = twinSctx;
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = '#090d14'; ctx.fillRect(0, 0, w, h);
+  // Grid & 0 reference
+  ctx.strokeStyle = 'rgba(147,163,186,0.16)'; ctx.lineWidth = 1;
+  ctx.beginPath();
+  for (let i = 1; i < 4; i++) { const y = h * i / 4; ctx.moveTo(0, y); ctx.lineTo(w, y); }
+  for (let i = 1; i < 5; i++) { const x = w * i / 5; ctx.moveTo(x, 0); ctx.lineTo(x, h); }
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(147,163,186,0.35)';
+  ctx.beginPath(); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
+
+  const data = TWIN.samples;
+  if (data.length < 2) {
+    ctx.fillStyle = '#64748b'; ctx.font = '11px ui-monospace, monospace';
+    ctx.fillText('Waiting for 25 Hz telemetry (send t)...', 12, h / 2 - 6);
+    return;
+  }
+  const tMax = data[data.length - 1].t, span = 10.0, tMin = tMax - span;
+  const toX = t => (t - tMin) / span * w;
+
+  // Shade balanced intervals
+  ctx.fillStyle = 'rgba(47, 179, 68, 0.16)';
+  for (let i = 1; i < data.length; i++) {
+    if (data[i].t < tMin) continue;
+    if (data[i].mode === 1) {
+      const x0 = Math.max(0, toX(data[i - 1].t)), x1 = toX(data[i].t);
+      ctx.fillRect(x0, 0, Math.max(1, x1 - x0), h);
+    }
+  }
+  const plot = (fn, color, lw = 1.5) => {
+    ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.beginPath();
+    let started = false;
+    for (let i = 0; i < data.length; i++) {
+      const d = data[i]; if (d.t < tMin) continue;
+      const px = toX(d.t), py = fn(d);
+      if (!started) { ctx.moveTo(px, py); started = true; } else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+  };
+  plot(d => h / 2 - (d.u / 4.0) * (h * 0.44), '#2fb344', 1.2);
+  plot(d => h / 2 - (d.x / 240.0) * (h * 0.44), '#f04d10', 1.5);
+  plot(d => h / 2 - (d.th / 180.0) * (h * 0.44), '#38bdf8', 1.8);
+}
+
+async function twinDisconnect() {
+  if (TWIN.autoTmr) { clearTimeout(TWIN.autoTmr); TWIN.autoTmr = null; }
+  if (TWIN.kind === 'demo') {
+    clearInterval(TWIN.demoTimer); TWIN.demoTimer = null;
+    twinLog('Virtual Arduino disconnected.');
+  } else if (TWIN.kind === 'webserial') {
+    TWIN.keepReading = false;
+    try { if (TWIN.reader) await TWIN.reader.cancel(); } catch {}
+    try { if (TWIN.writer) TWIN.writer.releaseLock(); } catch {}
+    try { if (TWIN.port) await TWIN.port.close(); } catch {}
+    TWIN.port = TWIN.reader = TWIN.writer = null;
+    twinLog('USB Web Serial disconnected.');
+  } else if (TWIN.kind === 'bridge') {
+    if (TWIN.es) { TWIN.es.close(); TWIN.es = null; }
+    try { await fetch('/api/serial/disconnect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); } catch {}
+    twinLog('Local serial bridge disconnected.');
+  }
+  TWIN.kind = null;
+  TWIN.rxTimes = [];
+  TWIN.balStart = 0;
+  twinUpdateChrome();
+}
+
+async function twinSend(cmd) {
+  const text = String(cmd || '').trim();
+  if (!text) return;
+  if (!TWIN.kind) { twinLog(`(not connected) ignored: ${text}`); return; }
+  twinLog(`> ${text}`);
+  if (TWIN.kind === 'demo') {
+    const ds = TWIN.demoState;
+    for (const ch of text) {
+      if (ch === 'r') { ds.running = true; ds.t = 0; twinLog('running: s stops'); }
+      else if (ch === 's') { ds.running = false; twinLog('stopped'); }
+      else if (ch === 'h') { ds.running = false; ds.x = 0; ds.homed = true; twinLog('homed: the cart is at x = 0'); }
+      else if (ch === 'c') { ds.running = false; ds.th = 180; ds.cal = true; twinLog('calibrated: hanging = 180 deg'); }
+      else if (ch === 't') { ds.tele = !ds.tele; twinLog(ds.tele ? 'telemetry on' : 'telemetry off'); }
+      else if (ch === '+') { ds.running = false; ds.x = Math.min(L.x_soft, ds.x + 10); }
+      else if (ch === '-') { ds.running = false; ds.x = Math.max(-L.x_soft, ds.x - 10); }
+      else if (ch === 'o') { ds.running = false; ds.homed = false; twinLog('motor off: move cart by hand; home (h) after'); }
+      else if (ch === 'd') { twinLog('direction test passed: motor and angle agree'); }
+      else if (ch === 'f') { twinLog('pivot friction 0.42 mN m (goal 0.50): balanced hunt ~0.1 deg / 2 mm'); }
+      else if (ch === 'i') { twinLog(`${ds.running ? 'running' : 'idle'}, ${ds.homed ? 'homed' : 'not homed'}, ${ds.cal ? 'calibrated' : 'not calibrated'} | x ${ds.x.toFixed(1)} mm | angle ${ds.th.toFixed(2)} deg | switch ok`); }
+      else if (ch === '?') { twinLog('h home  c calibrate  d dir  f pivot  r run  s stop  o off  +/- jog  m sensor  i info  t telemetry'); }
+    }
+    return;
+  }
+  const payload = text + '\n';
+  if (TWIN.kind === 'webserial' && TWIN.writer) {
+    await TWIN.writer.write(new TextEncoder().encode(payload));
+  } else if (TWIN.kind === 'bridge') {
+    const r = await fetch('/api/serial/send', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ data: payload }) });
+    if (!r.ok) twinLog(`Bridge send error: ${await r.text()}`);
+  }
+}
+
+async function twinConnectWebSerial() {
+  if (!('serial' in navigator)) {
+    twinLog('Web Serial API unavailable in this browser. Use Chrome/Edge or connect via Local Bridge below.');
+    return;
+  }
+  await twinDisconnect();
+  try {
+    const port = await navigator.serial.requestPort();
+    await port.open({ baudRate: 115200 });
+    TWIN.port = port;
+    TWIN.writer = port.writable.getWriter();
+    TWIN.keepReading = true;
+    TWIN.kind = 'webserial';
+    TWIN.rxMs = 0;
+    twinUpdateChrome();
+    twinLog('Connected via USB Web Serial at 115200 baud.');
+    if ($('twin-autot').checked) {
+      TWIN.autoTmr = setTimeout(() => { if (TWIN.kind === 'webserial' && !TWIN.rxMs) twinSend('t'); }, 1800);
+    }
+    const dec = new TextDecoder();
+    let buf = '';
+    while (port.readable && TWIN.keepReading) {
+      TWIN.reader = port.readable.getReader();
+      try {
+        while (true) {
+          const { value, done } = await TWIN.reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          const parts = buf.split('\n'); buf = parts.pop();
+          for (const line of parts) twinHandleLine(line);
+        }
+      } finally {
+        TWIN.reader.releaseLock(); TWIN.reader = null;
+      }
+    }
+  } catch (err) {
+    if (err && err.name !== 'NotFoundError') twinLog(`USB error: ${err.message || err}`);
+    await twinDisconnect();
+  }
+}
+
+async function twinRefreshPorts() {
+  if (capture) return;
+  const sel = $('twin-port');
+  try {
+    const r = await fetch('/api/serial/ports');
+    if (!r.ok) throw new Error('no bridge');
+    const data = await r.json();
+    TWIN.bridgeOk = true;
+    sel.innerHTML = '';
+    if (!data.ports.length) {
+      sel.innerHTML = '<option value="">No USB serial ports detected</option>';
+    } else {
+      for (const p of data.ports) {
+        const o = document.createElement('option');
+        o.value = p.path; o.textContent = `${p.path}${p.desc && p.desc !== p.path ? ' — ' + p.desc : ''}`;
+        if (data.port === p.path) o.selected = true;
+        sel.appendChild(o);
+      }
+    }
+  } catch {
+    TWIN.bridgeOk = false;
+    sel.innerHTML = '<option value="">Local bridge offline (use Connect USB)</option>';
+  }
+}
+
+async function twinToggleBridge() {
+  if (TWIN.kind === 'bridge') { await twinDisconnect(); return; }
+  const port = $('twin-port').value;
+  if (!port) { twinLog('No serial port selected. Plug in Arduino and click Refresh (↻).'); return; }
+  await twinDisconnect();
+  try {
+    const r = await fetch('/api/serial/connect', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ port, baud: 115200 }),
+    });
+    const j = await r.json();
+    if (!r.ok || !j.ok) throw new Error(j.error || 'connect failed');
+    TWIN.kind = 'bridge';
+    TWIN.rxMs = 0;
+    TWIN.es = new EventSource('/api/serial/stream');
+    TWIN.es.addEventListener('line', e => { try { twinHandleLine(JSON.parse(e.data).line); } catch {} });
+    TWIN.es.addEventListener('error', e => {
+      if (e.data) { try { twinLog(`Serial error: ${JSON.parse(e.data).message}`); } catch {} }
+    });
+    TWIN.es.addEventListener('status', e => {
+      try { const st = JSON.parse(e.data); if (!st.connected && TWIN.kind === 'bridge') twinDisconnect(); } catch {}
+    });
+    twinUpdateChrome();
+    twinLog(`Connected via local bridge to ${port} @ 115200 baud.`);
+    if ($('twin-autot').checked) {
+      TWIN.autoTmr = setTimeout(() => { if (TWIN.kind === 'bridge' && !TWIN.rxMs) twinSend('t'); }, 1800);
+    }
+  } catch (err) {
+    twinLog(`Bridge error: ${err.message || err}`);
+    await twinDisconnect();
+  }
+}
+
+async function twinToggleDemo() {
+  if (TWIN.kind === 'demo') { await twinDisconnect(); return; }
+  await twinDisconnect();
+  TWIN.kind = 'demo';
+  const ds = TWIN.demoState = { running: true, t: 0, x: 0, th: 180, homed: true, cal: true, tele: true, t0: performance.now() };
+  twinUpdateChrome();
+  twinLog('Virtual Arduino started: streaming 25 Hz CSV (swing-up -> catch -> balance -> push). Send s/r/+/-/h/c/i.');
+  const tEnd = tr.t[tr.t.length - 1];
+  TWIN.demoTimer = setInterval(() => {
+    const ms = Math.round(performance.now() - ds.t0);
+    if (!ds.tele) return;
+    if (ds.running) {
+      ds.t += 0.04;
+      if (ds.t > tEnd) ds.t = 0;
+      const i = Math.min(tr.t.length - 1, Math.max(0, Math.round(ds.t * tr.fps)));
+      const iPrev = Math.max(0, i - 1);
+      const x = tr.x_mm[i], th = tr.theta_deg[i];
+      const v = i > 0 ? (tr.x_mm[i] - tr.x_mm[iPrev]) * tr.fps : 0;
+      const u = tr.u_m_s2 ? tr.u_m_s2[i] : (i > 1 ? ((tr.x_mm[i] - 2 * tr.x_mm[i - 1] + tr.x_mm[Math.max(0, i - 2)]) * tr.fps * tr.fps / 1000) : 0);
+      const mode = tr.mode ? tr.mode[i] : (Math.abs(th) < 35 && ds.t > 2.8 ? 1 : 0);
+      ds.x = x; ds.th = th;
+      twinHandleLine(`${ms},${x.toFixed(1)},${Math.round(v)},${th.toFixed(2)},${Math.max(-3.54, Math.min(3.54, u)).toFixed(2)},${mode}`);
+    } else {
+      twinHandleLine(`${ms},${ds.x.toFixed(1)},0,${ds.th.toFixed(2)},0.00,-1`);
+    }
+  }, 40);
+}
+
+$('quick-twin').onclick = () => openTab('twin');
+$('twin-webserial').onclick = twinConnectWebSerial;
+$('twin-demo').onclick = twinToggleDemo;
+$('twin-refresh').onclick = twinRefreshPorts;
+$('twin-bridge-btn').onclick = twinToggleBridge;
+$('twin-disconnect').onclick = twinDisconnect;
+$('twin-hud-stop').onclick = () => twinSend('s');
+document.querySelectorAll('#twin [data-cmd]').forEach(b => { b.onclick = () => twinSend(b.dataset.cmd); });
+$('twin-send-form').onsubmit = e => {
+  e.preventDefault();
+  const inp = $('twin-input');
+  if (inp.value.trim()) { twinSend(inp.value); inp.value = ''; }
+};
+$('twin-clear').onclick = () => {
+  TWIN.samples = []; TWIN.balBest = 0; $('twin-samples').textContent = '0';
+  twinLogEl.textContent = 'Console & buffer cleared.'; TWIN.scopeDirty = true; drawTwinScope();
+};
+$('twin-export').onclick = () => {
+  if (!TWIN.samples.length) { twinLog('No telemetry samples recorded yet.'); return; }
+  const rows = ['ms,x_mm,v_mm_s,angle_deg,u_m_s2,mode',
+    ...TWIN.samples.map(s => `${s.ms},${s.x.toFixed(1)},${Math.round(s.v)},${s.th.toFixed(2)},${s.u.toFixed(2)},${s.mode}`)];
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([rows.join('\n') + '\n'], { type: 'text/csv' }));
+  a.download = `pendulum_twin_${new Date().toISOString().replace(/[:.]/g, '-')}.csv`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+if (!capture) twinRefreshPorts();
 const RENDERS = [
   ['../renders/52_sim_swingup.png', 'Simulated swing-up, catch & disturbance push'],
   ['../renders/05_belt_plane_cut.png', 'Belt plane cut (y = 0)'],
@@ -638,6 +1029,9 @@ addEventListener('keydown', e => {
   if (e.key === 'Escape') {
     if (!$('media').hidden) closeMedia();
     else inspect(null);
+  } else if (e.code === 'Space' && TWIN.kind && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
+    e.preventDefault();
+    twinSend('s');
   }
 });
 
@@ -700,13 +1094,22 @@ if (capture) {
 } else {
   if (qs.get('pcb') === '1') { openTab('pcb'); togglePCB(true); }
   else if (qs.get('pcb') === 'guide') { openTab('pcb'); togglePCB(true); openGuide(); }
+  else if (qs.get('twin') === 'demo') { openTab('twin'); twinToggleDemo(); }
+  else if (qs.get('twin') === '1') { openTab('twin'); }
   const clock = new THREE.Clock();
   renderer.setAnimationLoop(() => {
     const dt = Math.min(0.05, clock.getDelta());
     if (S.burst !== S.burstTo) { S.burst += Math.sign(S.burstTo - S.burst) * Math.min(Math.abs(S.burstTo - S.burst), dt * 1.6); applyBurst(); }
     if (S.pcbFlip !== S.pcbFlipTo) { S.pcbFlip += Math.sign(S.pcbFlipTo - S.pcbFlip) * Math.min(Math.abs(S.pcbFlipTo - S.pcbFlip), dt * 3.0); pcbPivot.rotation.x = S.pcbFlip * Math.PI; }
     if (pcbGuideMesh && S.jigExplode !== S.jigExplodeTo) { S.jigExplode += Math.sign(S.jigExplodeTo - S.jigExplode) * Math.min(Math.abs(S.jigExplodeTo - S.jigExplode), dt * 3.0); pcbGuideMesh.position.z = 4.0 + S.jigExplode * 18.0; }
-    if (S.play) { S.playT += dt; if (S.playT > tr.t[tr.t.length - 1]) S.playT = 0; const [x, t] = simAt(S.playT); setPose(x, t); }
+    if (TWIN.kind && TWIN.rxMs) {
+      const age = Math.min(0.045, (performance.now() - TWIN.rxMs) / 1000);
+      const tx = Math.max(-L.x_stop, Math.min(L.x_stop, TWIN.x + TWIN.v * age));
+      const dTh = ((TWIN.th - S.t + 540) % 360) - 180;
+      const k = Math.min(1, dt * 28);
+      setPose(S.x + (tx - S.x) * k, ((S.t + dTh * k + 180) % 360 + 360) % 360 - 180);
+      if (TWIN.scopeDirty) { drawTwinScope(); TWIN.scopeDirty = false; }
+    } else if (S.play) { S.playT += dt; if (S.playT > tr.t[tr.t.length - 1]) S.playT = 0; const [x, t] = simAt(S.playT); setPose(x, t); }
     controls.update(); renderer.render(scene, camera); drawLabels(octx, overlay.width, overlay.height, 1);
   });
 }

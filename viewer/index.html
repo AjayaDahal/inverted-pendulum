@@ -15,6 +15,7 @@
       <div class="wordmark"><i></i>INVERTED<span>–</span>PENDULUM <b>v1.1</b></div>
       <div class="titlebar" id="hdr-summary">686 × 193 × 319 mm · 20T HTD 8M · 12/12 Gate PASS · Copper-Tape PETG PCB</div>
       <div class="hdr-actions">
+        <button id="quick-twin" class="hdr-btn" title="Open live Arduino serial Digital Twin">Twin: OFF</button>
         <button id="quick-labels" class="hdr-btn" title="Toggle 3-D part callout labels">Labels: OFF</button>
         <a href="../3mf/to_print_kobra_s1.3mf" download>Download 3MF</a>
       </div>
@@ -37,6 +38,30 @@
           </div>
         </div>
         <div id="inspect-hud" hidden></div>
+        <div id="twin-hud" hidden>
+          <div class="twin-hud-top">
+            <span id="twin-hud-mode" class="pill">IDLE</span>
+            <span id="twin-hud-rate" class="muted">0 Hz</span>
+            <span id="twin-hud-bal" class="twin-bal">BAL 0.0 s</span>
+            <button id="twin-hud-stop" class="hud-btn twin-stop-btn" title="Emergency stop (s / Space)">■ STOP</button>
+          </div>
+          <div class="twin-hud-grid">
+            <div><small>Cart x</small><strong id="twin-x">0.0 mm</strong></div>
+            <div><small>Vel v</small><strong id="twin-v">0 mm/s</strong></div>
+            <div><small>Angle θ</small><strong id="twin-th">180.0°</strong></div>
+            <div><small>Cmd u</small><strong id="twin-u">0.00 m/s²</strong></div>
+          </div>
+          <div class="twin-bar-row">
+            <span class="twin-bar-lbl">−228</span>
+            <div class="twin-rail"><i id="twin-rail-sw" title="-x origin switch"></i><b id="twin-rail-dot"></b></div>
+            <span class="twin-bar-lbl">+228</span>
+          </div>
+          <div class="twin-bar-row">
+            <span class="twin-bar-lbl">u</span>
+            <div class="twin-ubar"><i id="twin-u-fill"></i></div>
+            <span class="twin-bar-lbl">±3.54</span>
+          </div>
+        </div>
         <div id="tip" hidden></div>
         <div id="stage-foot">
           <span id="view-label">Isometric</span>
@@ -156,6 +181,69 @@
               <div id="chk-copy-box" hidden><textarea id="chk-copy-text" rows="5" readonly></textarea></div>
             </div>
             <div id="checklist-list"></div>
+          </section>
+
+          <section id="twin" hidden>
+            <div class="twin-status-bar">
+              <div>
+                <strong id="twin-conn-label">Disconnected</strong>
+                <div class="muted" id="twin-conn-sub">115200 baud · CSV telemetry (25 Hz) + commands</div>
+              </div>
+              <span id="twin-conn-pill" class="pill">OFFLINE</span>
+            </div>
+            <h3>Connect to Arduino</h3>
+            <div class="buttons">
+              <button id="twin-webserial" class="accent-btn" title="Direct USB connection via Chrome/Edge Web Serial API">⚡ Connect USB</button>
+              <button id="twin-demo" title="Run interactive simulated Arduino stream through the Digital Twin">▶ Virtual Demo</button>
+            </div>
+            <div class="twin-bridge-row" id="twin-bridge-box">
+              <select id="twin-port" class="ctl-select" aria-label="Local serial port">
+                <option value="">Local bridge: scanning...</option>
+              </select>
+              <button id="twin-refresh" class="hud-btn" title="Rescan USB serial ports">↻</button>
+              <button id="twin-bridge-btn" class="hud-btn primary">Bridge</button>
+            </div>
+            <div class="switches" style="margin-top:6px">
+              <label><input type="checkbox" id="twin-autot" checked /> Auto-send <code>t</code></label>
+              <label><input type="checkbox" id="twin-raw" /> Log raw CSV</label>
+            </div>
+
+            <h3>Live Telemetry Scope (10 s)</h3>
+            <canvas id="twin-scope" width="356" height="148"></canvas>
+            <div class="twin-legend">
+              <span><i style="background:#38bdf8"></i>θ (°)</span>
+              <span><i style="background:#f04d10"></i>x (mm)</span>
+              <span><i style="background:#2fb344"></i>u (m/s²)</span>
+              <span><i style="background:rgba(47,179,68,0.28);border:1px solid #2fb344"></i>Balanced</span>
+            </div>
+
+            <h3>Arduino Commands (115200)</h3>
+            <div class="twin-cmd-grid">
+              <button class="hud-btn" data-cmd="i" title="Status & -x switch state"><b>i</b> Info</button>
+              <button class="hud-btn" data-cmd="m" title="Monitor angle sensor"><b>m</b> Sensor</button>
+              <button class="hud-btn" data-cmd="t" title="Toggle 25 Hz CSV telemetry"><b>t</b> Stream</button>
+              <button class="hud-btn" data-cmd="o" title="Disable motor coils"><b>o</b> Free</button>
+              <button class="hud-btn" data-cmd="h" title="Home to -x origin switch"><b>h</b> Home</button>
+              <button class="hud-btn" data-cmd="c" title="Calibrate hanging = 180 deg"><b>c</b> Zero</button>
+              <button class="hud-btn" data-cmd="d" title="Direction self-test"><b>d</b> Dir</button>
+              <button class="hud-btn" data-cmd="f" title="Pivot friction free-swing test"><b>f</b> Pivot</button>
+              <button class="hud-btn" data-cmd="-" title="Jog -10 mm"><b>−</b> −10mm</button>
+              <button class="hud-btn" data-cmd="+" title="Jog +10 mm"><b>+</b> +10mm</button>
+              <button class="hud-btn twin-run-btn" data-cmd="r" title="Start swing-up and balance"><b>r</b> RUN</button>
+              <button class="hud-btn twin-stop-btn" data-cmd="s" title="Stop motor (Space)"><b>s</b> STOP</button>
+            </div>
+
+            <h3>Serial Console &amp; Recording</h3>
+            <pre id="twin-log" aria-live="polite">Ready. Click "Connect USB" (Chrome/Edge) or select a port via local bridge, or try "Virtual Demo".</pre>
+            <form id="twin-send-form" class="twin-send-row">
+              <input type="text" id="twin-input" placeholder="Send command (e.g. ?, i, h, c, r, s)..." autocomplete="off" />
+              <button type="submit" class="hud-btn primary">Send</button>
+            </form>
+            <div class="chk-toolbar">
+              <button type="button" class="hud-btn" id="twin-export">Export CSV (<span id="twin-samples">0</span>)</button>
+              <button type="button" class="hud-btn" id="twin-clear">Clear</button>
+              <button type="button" class="hud-btn" id="twin-disconnect" disabled>Disconnect</button>
+            </div>
           </section>
         </div>
       </aside>
