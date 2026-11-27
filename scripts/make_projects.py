@@ -32,7 +32,11 @@ from make_print_ready import PARTS
 
 PATH = os.path.join(G.ROOT, "3mf", "complete_project_kobra_s1.3mf")
 META = "pendulum_jobs_sha256"
-GAP = 0.2            # the slicer lays plates out 1.2 bed widths apart
+GAP = 0.2            # the slicer lays plates out 1.2 plate sizes apart
+# Anycubic Slicer Next GUI spaces Kobra S1 plates by 1.2x the physical buildplate model (262 x 274 mm
+# -> 314.4 x 328.8 mm), NOT 1.2x printable_area (250 x 250 -> 300 x 300). CLI defaults to printable_area
+# unless --cur-bed-plate-width / --cur-bed-plate-depth are passed (REPORT.md, R16).
+PLATE_SIZE = (262.0, 274.0)
 DATE = (2026, 1, 1, 0, 0, 0)
 FIL = {"pla": 1, "petg": 2}             # the projects' filament slots
 COLOUR = {"pla": "#3A86FF", "petg": "#F2754E"}   # so the slicer shows PLA and PETG plates apart
@@ -100,6 +104,7 @@ def stamp(beds):
               SA.FILAMENT["petg"]):
         h.update(json.dumps(_profile(f), sort_keys=True).encode())
     h.update(json.dumps(COLOUR, sort_keys=True).encode())
+    h.update(json.dumps(PLATE_SIZE).encode())
     for label, mat, items, _ in beds:
         h.update(json.dumps([label, mat]).encode())
         if tuple(items) == ((SHIM_NAME, SHIM_COPIES),):
@@ -184,7 +189,10 @@ def bed_3mf(items, label, dst):
 def slice_plate(project, plate, out):
     """Slice plate `plate` (from 1; 0 = all) of a project into the new folder `out`: the G-code's path."""
     os.makedirs(out)
-    run = subprocess.run([SA.SLICER, "--slice", str(plate), "--datadir", os.path.join(out, "cfg"), "--outputdir", out,
+    run = subprocess.run([SA.SLICER, "--slice", str(plate),
+                          "--cur-bed-plate-width", f"{PLATE_SIZE[0]:g}",
+                          "--cur-bed-plate-depth", f"{PLATE_SIZE[1]:g}",
+                          "--datadir", os.path.join(out, "cfg"), "--outputdir", out,
                           project], capture_output=True, text=True, timeout=3600)
     found = glob.glob(os.path.join(out, "*.gcode"))
     if len(found) != 1:
@@ -202,13 +210,10 @@ def facts(gcode):
 
 
 def plate_grid(count):
-    with open(os.path.join(SA.PROFILES, SA.MACHINE["s1"])) as f:
-        area = [[float(c) for c in p.split("x")] for p in json.load(f)["printable_area"]]
-    w = max(p[0] for p in area) - min(p[0] for p in area)
-    d = max(p[1] for p in area) - min(p[1] for p in area)
+    w, d = PLATE_SIZE
     root = math.sqrt(count)
     cols = int(round(root)) + (1 if root > round(root) else 0)
-    return [((i % cols) * w * (1 + GAP), -(i // cols) * d * (1 + GAP)) for i in range(count)]
+    return [(round((i % cols) * w * (1 + GAP), 4), round(-(i // cols) * d * (1 + GAP), 4)) for i in range(count)]
 
 
 def _read(path):
@@ -321,44 +326,87 @@ def build():
     return beds
 
 
+def _tx_apply(t, x, y, z):
+    return (t[0] * x + t[3] * y + t[6] * z + t[9],
+            t[1] * x + t[4] * y + t[7] * z + t[10],
+            t[2] * x + t[5] * y + t[8] * z + t[11])
+
+
 def audit(path, beds, want):
     """A written two-filament project, plate by plate: one material, every object on that material's
     filament with its own settings from the print table (and, PETG ones, the PETG process's changes),
-    each copy exactly once (want: {part: copies}); the filaments coloured apart, no prime tower."""
+    each copy exactly once (want: {part: copies}), every object's mesh + brim strictly inside its
+    GUI plate's printable area (plate_grid), the filaments coloured apart, no prime tower."""
     rel = f"3mf/{os.path.basename(path)}"
     with zipfile.ZipFile(path) as z:
+        model = z.read("3D/3dmodel.model").decode(errors="replace")
         ms = z.read("Metadata/model_settings.config").decode(errors="replace")
         ps = json.loads(z.read("Metadata/project_settings.config"))
-    order = sorted(FIL, key=FIL.get)
-    bad = []
-    if ps.get("filament_type") != [m.upper() for m in order]:
-        bad.append(f"{rel}: filaments {ps.get('filament_type')}, not {[m.upper() for m in order]}")
-    if ps.get("filament_colour") != [COLOUR[m] for m in order] or len(set(COLOUR.values())) != len(FIL):
-        bad.append(f"{rel}: filament colours {ps.get('filament_colour')}")
-    if str(ps.get("enable_prime_tower")) != "0":
-        bad.append(f"{rel}: prime tower on")
-    objs = {m.group(1): m.group(0) for m in re.finditer(r'<object id="(\d+)">.*?</object>', ms, re.S)}
-    plates = re.findall(r"<plate>(.*?)</plate>", ms, re.S)
-    if len(plates) != len(beds):
-        bad.append(f"{rel}: {len(plates)} plates, the plan has {len(beds)}")
-    over = petg_overrides()
-    count = {}
-    for p, ((label, mat, _, _), plate) in enumerate(zip(beds, plates), start=1):
-        name = re.search(r'plater_name" value="([^"]*)"', plate).group(1)
-        if name != escape(label, {'"': "&quot;"}):
-            bad.append(f"{rel} plate {p}: named '{name}'")
-        for oid in re.findall(r'object_id" value="(\d+)"', plate):
-            block = objs[oid]
-            stl = re.search(r'key="name" value="([^"]+)\.stl"', block).group(1)
-            part = stl if stl in PARTS or stl == SHIM_NAME else re.sub(r"_\d+$", "", stl)
-            count[part] = count.get(part, 0) + 1
-            fil = re.search(r'key="extruder" value="(\d+)"', block).group(1)
-            if _part_material(part) != mat or fil != str(FIL[mat]):
-                bad.append(f"{rel} plate {p} ({mat.upper()}): {stl} is {_part_material(part)} "
-                           f"on filament {fil}")
-            need = {**(over if mat == "petg" else {}), **(SA.object_settings(part) if part in PARTS else {})}
-            if any(f'key="{k}" value="{v}"' not in block for k, v in need.items()):
-                bad.append(f"{rel} plate {p}: {stl} lacks its own settings {need}")
+        items = {oid: [float(v) for v in tr.split()]
+                 for oid, tr in re.findall(r'<item objectid="(\d+)"[^>]*?transform="([^"]+)"', model)}
+        comps = {}
+        for oid, comp in re.findall(r'<object id="(\d+)"[^>]*type="model">\s*<components>(.*?)</components>', model, re.S):
+            m = re.search(r'p:path="([^"]+)"[^>]*?transform="([^"]+)"', comp)
+            if m:
+                comps[oid] = (m.group(1).lstrip("/"), [float(v) for v in m.group(2).split()])
+        order = sorted(FIL, key=FIL.get)
+        bad = []
+        if ps.get("filament_type") != [m.upper() for m in order]:
+            bad.append(f"{rel}: filaments {ps.get('filament_type')}, not {[m.upper() for m in order]}")
+        if ps.get("filament_colour") != [COLOUR[m] for m in order] or len(set(COLOUR.values())) != len(FIL):
+            bad.append(f"{rel}: filament colours {ps.get('filament_colour')}")
+        if str(ps.get("enable_prime_tower")) != "0":
+            bad.append(f"{rel}: prime tower on")
+        objs = {m.group(1): m.group(0) for m in re.finditer(r'<object id="(\d+)">.*?</object>', ms, re.S)}
+        plates = re.findall(r"<plate>(.*?)</plate>", ms, re.S)
+        if len(plates) != len(beds):
+            bad.append(f"{rel}: {len(plates)} plates, the plan has {len(beds)}")
+        over = petg_overrides()
+        origins = plate_grid(len(beds))
+        max_h = float(ps.get("printable_height", PT.BED))
+        count = {}
+        for p, ((label, mat, _, _), plate, (ox, oy)) in enumerate(zip(beds, plates, origins), start=1):
+            name = re.search(r'plater_name" value="([^"]*)"', plate).group(1)
+            if name != escape(label, {'"': "&quot;"}):
+                bad.append(f"{rel} plate {p}: named '{name}'")
+            for oid in re.findall(r'object_id" value="(\d+)"', plate):
+                block = objs[oid]
+                stl = re.search(r'key="name" value="([^"]+)\.stl"', block).group(1)
+                part = stl if stl in PARTS or stl == SHIM_NAME else re.sub(r"_\d+$", "", stl)
+                count[part] = count.get(part, 0) + 1
+                fil = re.search(r'key="extruder" value="(\d+)"', block).group(1)
+                if _part_material(part) != mat or fil != str(FIL[mat]):
+                    bad.append(f"{rel} plate {p} ({mat.upper()}): {stl} is {_part_material(part)} "
+                               f"on filament {fil}")
+                need = {**(over if mat == "petg" else {}), **(SA.object_settings(part) if part in PARTS else {})}
+                if any(f'key="{k}" value="{v}"' not in block for k, v in need.items()):
+                    bad.append(f"{rel} plate {p}: {stl} lacks its own settings {need}")
+                # Verify object's actual world vertices relative to GUI plate origin (REPORT.md, R16)
+                if oid not in items or oid not in comps:
+                    bad.append(f"{rel} plate {p}: {stl} missing transform in 3dmodel.model")
+                    continue
+                path3, ct = comps[oid]
+                it = items[oid]
+                mesh = z.read(path3).decode(errors="replace")
+                vs = [(float(x), float(y), float(z_))
+                      for x, y, z_ in re.findall(r'<vertex x="([^"]+)" y="([^"]+)" z="([^"]+)"', mesh)]
+                if not vs:
+                    bad.append(f"{rel} plate {p}: {stl} has no vertices")
+                    continue
+                xs, ys, zs = [], [], []
+                for vx, vy, vz in vs:
+                    wx, wy, wz = _tx_apply(it, *_tx_apply(ct, vx, vy, vz))
+                    xs.append(wx - ox)
+                    ys.append(wy - oy)
+                    zs.append(wz)
+                bm = re.search(r'key="brim_width" value="([^"]+)"', block)
+                brim = float(bm.group(1)) if bm else 0.0
+                if (min(xs) - brim < 1.0 or max(xs) + brim > PT.BED - 1.0 or
+                        min(ys) - brim < 1.0 or max(ys) + brim > PT.BED - 1.0 or
+                        min(zs) < -0.1 or max(zs) > max_h):
+                    bad.append(f"{rel} plate {p}: {stl} outside GUI plate [0,{PT.BED:g}] "
+                               f"(x=[{min(xs)-brim:.1f},{max(xs)+brim:.1f}], y=[{min(ys)-brim:.1f},{max(ys)+brim:.1f}], "
+                               f"z=[{min(zs):.1f},{max(zs):.1f}], brim={brim:g})")
     if count != want:
         bad.append(f"{rel}: copies {count} against {want}")
     return bad
