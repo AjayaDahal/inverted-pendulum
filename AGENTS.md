@@ -92,8 +92,8 @@
 - Firmware compile check (not in CI): arduino-cli with the `arduino:avr` and `esp32:esp32` cores and
   FastAccelStepper; it builds for `arduino:avr:uno`, `arduino:avr:nano` and `esp32:esp32:esp32`
   with both sensors (`USE_ENCODER` 0 and 1) and no warnings in its own files. The Nano build with
-  the AS5600 and two switches (`SINGLE_SWITCH 0`) has 68 bytes of its flash left (30652 of 30720;
-  his build, encoder and one switch: 28160): new firmware text must come out of old text.
+  the AS5600 and two switches (`SINGLE_SWITCH 0`) has 178 bytes of its flash left (30542 of 30720;
+  his build, encoder and one switch: 28040): new firmware text must come out of old text.
 - Renders: after a geometry change, `python scripts/capture.py` (headless Edge, a few minutes)
   re-renders `renders/*.png` and the README's GIFs; `--gif` redoes only the animations. Check a
   GIF has more than one frame: Pillow merges identical frames into one.
