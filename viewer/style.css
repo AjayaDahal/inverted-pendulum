@@ -216,6 +216,7 @@ dd { margin: 0; font-family: ui-monospace, monospace; font-weight: 700; font-siz
 .twin-cmd-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
 .twin-cmd-grid .hud-btn { padding: 6px 4px; text-align: center; font-size: 10.5px; }
 .twin-cmd-grid .hud-btn b { color: var(--accent); font-family: ui-monospace, monospace; margin-right: 2px; }
+.twin-wide-btn, .twin-run-btn, .twin-stop-btn { grid-column: span 2; }
 .twin-run-btn { background: rgba(47, 179, 68, 0.22) !important; border-color: var(--ok) !important; color: #b2f2bb !important; }
 .twin-run-btn b { color: #69db7c !important; }
 .twin-stop-btn { background: rgba(224, 49, 49, 0.24) !important; border-color: var(--bad) !important; color: #ffc9c9 !important; }

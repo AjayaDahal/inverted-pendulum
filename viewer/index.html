@@ -59,7 +59,7 @@
           <div class="twin-bar-row">
             <span class="twin-bar-lbl">u</span>
             <div class="twin-ubar"><i id="twin-u-fill"></i></div>
-            <span class="twin-bar-lbl">±3.54</span>
+            <span class="twin-bar-lbl" id="twin-u-max">±a</span>
           </div>
         </div>
         <div id="tip" hidden></div>
@@ -227,6 +227,7 @@
               <button class="hud-btn" data-cmd="c" title="Calibrate hanging = 180 deg"><b>c</b> Zero</button>
               <button class="hud-btn" data-cmd="d" title="Direction self-test"><b>d</b> Dir</button>
               <button class="hud-btn" data-cmd="f" title="Pivot friction free-swing test"><b>f</b> Pivot</button>
+              <button class="hud-btn twin-wide-btn" data-cmd="p" title="Drive test: a stroke each way at 60, 80, 100 and 120 % of the run's acceleration, a homing after each; 'steps lost' over 1 mm means the motor did not follow"><b>p</b> Drive test</button>
               <button class="hud-btn" data-cmd="-" title="Jog -10 mm"><b>−</b> −10mm</button>
               <button class="hud-btn" data-cmd="+" title="Jog +10 mm"><b>+</b> +10mm</button>
               <button class="hud-btn twin-run-btn" data-cmd="r" title="Start swing-up and balance"><b>r</b> RUN</button>

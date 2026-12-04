@@ -30,7 +30,7 @@ laid flat and the idler off the machine on its axle (M5, M6).
 | G1-G9 | Found by the gate while designing v1, and by the owner's slicer | | all fixed (below) |
 | M1-M7 | The measuring photos: frame, rods and belt not as modelled; the belt's teeth and the idler from the third set; then the frame's profile, by calipers | major: the parts would not have fitted | fixed: design rebuilt to the measurements (below) |
 | O1-O4 | Open: to confirm on the real machine | | O1, O2 closed (the frame's height and the belt's teeth, measured); O4 closed (a printed shaft); O3 to confirm (below) |
-| P1-P17 | Premortem: how the finished machine could still fail | | fixed in the design, controller or firmware; P3, P9-P16 also need a check on the machine (below) |
+| P1-P18 | Premortem: how the finished machine could still fail; then the first runs on it | | fixed in the design, controller or firmware; P3, P9-P16 also need a check on the machine; P18 open: the cart follows a tenth to a quarter of what is commanded (below) |
 | R1-R16 | Printing: an audit of the 3MFs and G-code and a premortem of the prints, before the first one; then the first carriage plate, which did not go on its blocks and then would not clamp; then multi-plate GUI grid offset | P1 print: walls laid in mid-air (the thrust stand's crank fault); a printed plate that did not fit; 3MF multi-plate boundary error in Anycubic Slicer Next GUI | R1-R5, R16 fixed and gated, R11 done; R7-R10 are checks at print time; R12, R13 open: measurements from the owner (SC8UU & endstop PCB done); R14 a check at assembly; R15 fixed, shims for the printed plate (below) |
 | SW-1–SW-5 | Stationary −x origin switch mount & single-switch homing premortem | mechanical wall, overhang crush, pin rocking, homing runaway & serial newline abort | all fixed in `switch_mount` & `pendulum.ino`, gated (below) |
 
@@ -194,6 +194,7 @@ rest on paper. The first version of the controller failed most of them in simula
 | P15 | The pendulum hits something or someone | geometry | check: keep-out zone |
 | P16 | Balanced, the pendulum hunts | settled state in the sim | fixed: pivot goal, `f` test, gate bound; check: free the pivot |
 | P17 | A robustness run on a knife edge | the gate, after the printed shaft | fixed: narrower catch, checked on unseen and nudged runs |
+| P18 | The motor is smaller than assumed, and on the machine the cart does not follow | the owner's telemetry of the first swing-ups | model and controller fixed for the real motor; **open:** why the cart follows a tenth to a quarter of what is commanded (`p` test) |
 
 **P1. The motor runs out of force.** The old check took half the holding torque (8.4 N at the
 belt) against what the motion asks plus 1 N of friction, and the worst case already asked
@@ -204,7 +205,8 @@ now has the motor's torque-speed curve at the driver's current and supply (`para
 `DRIVE`: 1.5 A, the 19 V laptop brick, 80 % of the torque relied on), against the motion plus
 the friction at the cart, in every run; the controller's acceleration limit (3.54 m/s² with the
 8M drive) comes out of that budget and every run keeps 0.88 N in hand. Setting the driver:
-DESIGN.md, "Electronics and firmware".
+DESIGN.md, "Electronics and firmware". The motor in `params` was not the owner's: P18 (now 1.0 A,
+2.96 m/s², 0.84 N in hand).
 
 **P2. The idler drags.** The idler turns on its PETG sleeve, a plain bearing that both belt runs
 load. At the 35-40 N the old instructions asked for, a dry sleeve takes 3.7 N of the motor's
@@ -267,9 +269,10 @@ in from the side; slide-in ones mean loosening one end of each bar. *Check:* `tr
 bind at one end, adding friction the budget does not have. *Check:* slide the cart by hand before
 fitting the belt (DESIGN.md, assembly step 5).
 
-**P14. Driver heat and supply spikes.** 1.5 A in an A4988 needs its heatsink; without a
-47-100 uF capacitor at the driver, spikes on the motor supply can kill it. *Check:* DESIGN.md,
-"Electronics and firmware".
+**P14. Driver heat and supply spikes.** The driver needs its heatsink; without a
+47-100 uF capacitor at the driver, spikes on the motor supply can kill it. The current is the
+motor's to set, not the driver's: 1.5 A, as this said, is 1.8 times the rated heat of the motor
+on the machine, which ran hot (P18). *Check:* DESIGN.md, "Electronics and firmware".
 
 **P15. The pendulum hits something.** Its tip sweeps a 600 mm circle in front of the frame, out
 to x +-544 mm, at up to 4 m/s. *Check:* keep that disc clear while it runs (DESIGN.md,
@@ -303,6 +306,60 @@ it by luck, and the frame's shorter travel (M7) had already taken its worst cart
 and 0.145 rad to 35 deg and 0.12 rad. It passes all 48, all 260 random scenarios none was tuned
 on, and the 48 again with J, m and the cart's mass nudged by up to 0.5 % (a re-slice's worth), the
 cart within 181 mm. A local re-tune that passed the 48 did worse on the 260 (258) and was dropped.
+
+**P18. The motor is smaller than assumed, and on the machine the cart does not follow.**
+(2026-12-03, the first swing-ups on the machine.) The swing stalled 70 deg from hanging and the
+motor ran hot. The telemetry gives the cart's commanded motion only (a stepper has no feedback),
+but the pendulum is an accelerometer: its model matched the machine (natural frequency 6.5-6.7
+rad/s measured, 6.69 modelled; pivot friction 1.14 mN m by the `f` test, 1.1-1.25 from free
+decay), so the pendulum's motion gives the cart's. Fitted over 2 s windows of a 33 s run, the cart
+delivered 26 % of the commanded motion in the first 2 s, 4-18 % for the next 22 s, and none in the
+last 9 s, where the pendulum only coasts down. A stepper that keeps step delivers all of it: this
+one lost steps on every stroke, from the first kick, and then stopped altogether. Three things
+came out of it.
+
+*The motor.* `params` had a 40 mm, 1.7 A, 0.40 N m NEMA 17 at 1.5 A (the 17HS4401 class, never
+checked against the machine). The owner's is a 34 mm one rated 0.8 A a phase (label 42HB34F08AB,
+read from his photo: to confirm, with a coil's resistance), about 0.26 N m. 1.5 A peak in it is
+1.8 times its rated heat. *Fix:* `MOTOR` and `NEMA17` are that motor (resistance and inductance
+from its class, on the weak side), `DRIVE` is 1.0 A peak (0.71 A RMS, 78 % of its rated heat:
+Vref 1.00 V on a TMC2209), `V_MAX` 0.8 m/s (the winding sheds current above 0.6 m/s at 19 V). On
+that curve the controller kept 0.26 N in hand on the 48 runs instead of 0.88, and ran out of force
+on 18 of 1000 runs it was not tuned on. The new one asks for 2.96 m/s² instead of 3.54 and keeps
+0.84 N.
+
+*The tuning runs.* Candidates tuned on the 48 alone stalled below the top on 3 to 5 of 308 runs
+they were not tuned on: a pendulum both light and short on a stiff pivot has more friction against
+its own m g l than any of the 48 (P3 again). The best of a second search then failed run 32 for 3
+in 10 nudges of 0.5 % in the masses (P17 again). *Fix:* `tune_controller.py` tunes on the 48 plus
+`hard_runs()`, and the candidate in `sim.py` was also tuned on the 48 nudged three times over;
+`scripts/check_unseen.py` is the check on runs none was tuned on (the notes had asked for it, with
+no script). It passes 3393 of 3400 random runs (five never get up, two take the cart to 217 mm,
+inside the soft limit) and the 48 nudged 23 times over. No candidate passes every run of thousands:
+the one before, on the motor it assumed, passes 998 of 1000, and a candidate that passed all of a
+first thousand failed 4 of the next. How a failure ends matters more than the count: a candidate
+that passed 3395 was dropped because one of its five ran the cart to 265 mm, past the soft limit.
+
+*Open: why the cart does not follow.* The motor's size does not explain it. On the model this
+motor at 1.0 A still gives 9.0 N up to 0.6 m/s, and the controller that stalled asks for 7.0 N at
+most: short of margin, not a cart that follows a quarter. What else can take the torque, most likely first: the
+TMC2209 in StealthChop, which a carrier on its own starts in and which loses torque when the
+motion changes abruptly (SpreadCycle is the stronger mode: `JP_MS3`, pcb/README.md); the trimpot,
+never measured; a microstep jumper not making contact (1/32 or 1/64 scales the motion by a half or
+a quarter, and the first 2 s fitted 0.26 and 0.30); the pulley's set screw slipping on a hot
+shaft; a joint in a coil's path (four wiring faults were found during bring-up: the switch's path and
+the encoder's channel B open on the copper-tape board, and twice a motor lead, the motor buzzing
+one way). *Fix in the firmware:* every `h` after
+the first prints how far the cart was from where the steps put it, and `p` is a drive test: a
+stroke each way at 60, 80, 100 and 120 % of the run's acceleration, a homing after each. *Check:*
+`p` loses no steps (DESIGN.md, "First power-on"), and after `h` the cart stands 234 mm from where
+the switch clicked.
+
+Two ideas of the owner's, for after `p` passes. Pumping harder when the swing stalls: the pump law
+already does all the motor can, and past that a stepper gives less, not more. A weight at the
+pendulum's tip (he has a steel ball): 40 g there would take the pivot friction's share of m g l
+from 1.5 % to 0.6 %, which helps both the swing-up and the hunting, at the cost of two and a half
+times the pendulum's pull on the cart; to be tuned with the ball's diameter and mass.
 
 ## Printing: audit and premortem
 

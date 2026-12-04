@@ -58,11 +58,27 @@
   `make_firmware.py` from `params.py` and `sim.json`: never edit it. Pins and the two direction
   settings live at the top of `pendulum.ino`.
 - New controller numbers: `python scripts/tune_controller.py` (all cores, minutes) searches over
-  `sim.ROBUST` (model error x corners, plus 24 random runs). Before pasting candidates into
-  `CANDIDATES`, check them on scenarios they were not tuned on: the best on the tuning runs has
-  failed 1 in 5 unseen ones (REPORT.md, P3-P6). The bounds (delay, pivot friction, upright error,
-  drive current, friction) are in `params.py`; each one is a premortem finding, so loosen none
-  without the check on the machine that justifies it.
+  `sim.ROBUST` (model error x corners, plus 24 random runs) and `hard_runs()`. Before pasting
+  candidates into `CANDIDATES`, check them on scenarios they were not tuned on with
+  `python scripts/check_unseen.py 1000 <seed> <candidates.jsonl>`: the best on the tuning runs has
+  failed 1 in 5 unseen ones (REPORT.md, P3-P6), and a candidate that passed all of one thousand
+  failed 4 of the next, so check on more than one seed, against the one in `sim.CANDIDATES` on the same
+  runs (3393 of 3400 over seeds 777, 999, 4242, 31337), and read how the failures end: never up
+  is harmless, the cart past the soft limit is not, and a candidate with two more passes was
+  dropped for one such run. A candidate must also pass the nudged runs
+  it prints: one failing there fails the gate after a re-slice (P17, P18). After a change that
+  tightens the force budget every random candidate fails on it: start the tuner from candidates
+  that pass with `DRIVE`'s safety at 1 (its fourth argument). The bounds (delay, pivot friction,
+  upright error, drive current, friction) are in `params.py`; each one is a premortem finding, so
+  loosen none without the check on the machine that justifies it.
+- The motor is the owner's: a 34 mm NEMA 17 rated 0.8 A a phase (label 42HB34F08AB, read from a
+  photo; its resistance and inductance in `params.MOTOR` are its class's, to confirm), run at
+  1.0 A peak (Vref 1.00 V on his TMC2209). The design first assumed a 1.7 A one at 1.5 A: this
+  one ran hot (REPORT.md, P18). On the machine the cart followed a tenth to a quarter of what was
+  commanded, for a reason still open: the firmware's `p` test (strokes at 60-120 % of the run's
+  acceleration, the switch counting lost steps) must pass before any controller change is blamed
+  or tried. The telemetry's x and v are commanded, not measured: the pendulum's motion tells what
+  the cart really did.
 - "Balanced" is not "still": a candidate that passes every run can still hunt. The pivot's
   stick-slip sets the hunting (`sim.hunting`, REPORT.md P16): an observer and friction compensation
   barely move it, but stiff angle and speed gains (large q on v and theta, small on x) delay its
@@ -75,8 +91,9 @@
   sets the pulleys' spacing, and the travel stops follow it.
 - Firmware compile check (not in CI): arduino-cli with the `arduino:avr` and `esp32:esp32` cores and
   FastAccelStepper; it builds for `arduino:avr:uno`, `arduino:avr:nano` and `esp32:esp32:esp32`
-  with both sensors (`USE_ENCODER` 0 and 1) and no warnings in its own files. The Nano (old
-  bootloader) build with the AS5600 uses 98 % of its flash: keep new firmware text short.
+  with both sensors (`USE_ENCODER` 0 and 1) and no warnings in its own files. The Nano build with
+  the AS5600 and two switches (`SINGLE_SWITCH 0`) has 68 bytes of its flash left (30652 of 30720;
+  his build, encoder and one switch: 28160): new firmware text must come out of old text.
 - Renders: after a geometry change, `python scripts/capture.py` (headless Edge, a few minutes)
   re-renders `renders/*.png` and the README's GIFs; `--gif` redoes only the animations. Check a
   GIF has more than one frame: Pillow merges identical frames into one.

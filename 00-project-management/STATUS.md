@@ -10,5 +10,5 @@
 ## Active Hardware Selection (Owner Inventory)
 - **Controller:** Arduino Nano (classic ATmega328)
 - **Angle Sensor:** `600 P/R` QSYZAIL optical encoder (`USE_ENCODER 1` in `firmware/pendulum/pendulum.ino`, `D2`/`D3` + `2.2–4.7 kΩ` pull-ups)
-- **Stepper Driver:** Universal 16-pin Pololu StepStick socket (`TMC2209` / `DRV8825` / `A4988`, `1/16` microstepping, `1.5 A`)
+- **Stepper Driver:** Universal 16-pin Pololu StepStick socket (`TMC2209` / `DRV8825` / `A4988`, `1/16` microstepping, `1.0 A` peak for the `0.8 A` motor)
 - **Limit Switch:** 1 physical stationary `-x` origin switch (`20.25 × 19.83 mm` PCB, `14.37 mm` hole pitch; `switch_mount` on `top_bar_m`, `+x` guarded by step-counter `CFG_X_SOFT = ±228.25 mm`)

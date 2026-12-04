@@ -15,12 +15,12 @@ frame's footprint.
 | Travel | ±238 mm to the bumpers (477 mm), −x origin switch trips at −234, firmware keeps to ±228 |
 | Belt | yours: HTD 8M, 20 mm, a closed loop of 175 teeth (1400 mm: your count, and its stamp); both pulleys 20 teeth (pitch Ø 50.93 mm, 160 mm per turn), axles 242 mm up, 620 mm apart |
 | Belt length | the axles' spacing follows `BELT_TEETH`; the tensioner then takes 1380–1420 mm (±2.5 teeth); a loop over about 1480 mm (185 teeth) cannot fit inside the end frames |
-| Motor | your NEMA 17 at 1.5 A and 19 V: 9.8 N at the cart up to 1 m/s (torque-speed model), 80 % of it relied on; 20.0 steps/mm at 1/16 microstep |
+| Motor | your NEMA 17 (34 mm, 0.8 A a phase) at 1.0 A peak and 19 V: 9.0 N at the cart up to 0.6 m/s, 6.8 N at 0.8 (torque-speed model), 80 % of it relied on; 20.0 steps/mm at 1/16 microstep |
 | Friction | rails 0.8 N, belt 0.3 N, greased idler 0.7 N at 15 N belt tension: 1.8 N at the cart; pivot: goal 0.5 mN m |
 | Pivot | printed 7.9 × 115 mm PLA shaft (a flat for the set screws) in 2 × KP08, 70 mm apart, axis 385 mm up; the arm turns 8 mm in front of the frame |
 | Pendulum | 20 × 10 mm PLA arm, 300 mm from the axis to the tip; 73 g turning, CG 106 mm out, 1.71 × 10⁻³ kg m² about the axis |
 | Sensor | AS5600 (12 bit) with a diametric magnet held 5 mm off the shaft's end, or a 600 P/R optical encoder |
-| Control (model) | kick, swing-up, catch, LQR with integral action: upright in 3.2 s (≤ 4.9 s over 48 robustness runs), cart within ±175 mm; balanced, it hunts 0.1° at the pivot's goal friction |
+| Control (model) | kick, swing-up, catch, LQR with integral action: upright in 3.6 s (≤ 6.0 s over 48 robustness runs), cart within ±191 mm; balanced, it hunts 0.1° at the pivot's goal friction |
 | Firmware | `firmware/pendulum`: Arduino Uno / Nano or ESP32, FastAccelStepper, 200 Hz (`USE_ENCODER 1`, `SINGLE_SWITCH 1`) |
 | Prints | 22 part files, 7 plates, no supports: PLA 367 g / 14.4 h, PETG 234 g / 9.6 h; only the parts you still need: `3mf/to_print_kobra_s1.3mf` |
 
@@ -204,40 +204,51 @@ rotor and pulleys 0.03 kg reflected = 0.90 kg; pendulum 73 g with its CG 106 mm 
 firmware runs the same controller (`firmware/pendulum/controller.h`, line for line: the gate
 replays simulated runs through it and requires the same commands).
 
-- **Input = cart acceleration,** at most 3.54 m/s², speed at most 1 m/s. A stepper sets motion,
+- **Input = cart acceleration,** at most 2.96 m/s², speed at most 0.8 m/s. A stepper sets motion,
   not force: the force each run needs (the motion plus 1.8 N of friction at the cart) is checked
-  at every step against the motor's torque-speed curve at 1.5 A and 19 V (9.8 N up to 1 m/s),
-  80 % of it relied on. The margin never falls below 0.88 N.
-- **Start:** when the pendulum has rested near hanging for 0.25 s, a kick: 3.54 m/s² for 135 ms
+  at every step against the motor's torque-speed curve at 1.0 A and 19 V (9.0 N up to 0.6 m/s,
+  6.8 N at 0.8: this motor's winding sheds current above 0.6 m/s), 80 % of it relied on. The
+  margin never falls below 0.84 N. The firmware's `p` test checks the real drive against that
+  ("Electronics and firmware").
+- **Start:** when the pendulum has rested near hanging for 0.25 s, a kick: 2.6 m/s² for 100 ms
   one way, then the other.
 - **Swing-up:** the cart's speed is set to
-  v = −0.655 tanh(3.32 (E − E_ref)/(m g l)) tanh(13.0 sin(θ + 0.085 θ̇)) m/s, fading to nothing
-  near the travel ends, and tracked with u = 6.0 (v − ẋ) − 22.7 x. Its acceleration then pumps
+  v = −0.72 tanh(3.73 (E − E_ref)/(m g l)) tanh(9.5 sin(θ + 0.172 θ̇)) m/s, fading to nothing
+  near the travel ends, and tracked with u = 4.4 (v − ẋ) − 16.2 x. Its acceleration then pumps
   energy in like the classic law (it follows −θ̇ cos θ), while the cart's speed and travel stay
-  bounded. E_ref is 0.102 m g l above the upright rest energy, to make up for pivot friction.
-- **Catch:** within 35° of upright while θ + θ̇/ω₀ is under 0.12 rad: the pendulum is coasting
-  into the top, so little is left to correct and the cart does not saturate (37.6° and 0.145 let
-  in a state the cart could not recover from: REPORT.md, P17).
+  bounded. E_ref is 0.103 m g l above the upright rest energy, to make up for pivot friction.
+  The law already adapts: it pumps for as long as the energy is short, however long that takes.
+  What it cannot do is ask the motor for more than it has: past that a stepper loses steps and
+  gives less, not more (REPORT.md, P18).
+- **Catch:** within 40° of upright while θ + θ̇/ω₀ is under 0.066 rad: the pendulum is coasting
+  into the top, so little is left to correct and the cart does not saturate (0.145 rad let in a
+  state the cart could not recover from: REPORT.md, P17).
 - **Balance:** LQR with integral action on [x, ẋ, θ, θ̇, ∫x] (θ = 0 up, positive towards +x),
-  Q = diag(24.4, 374, 379, 4.50, 3.83), R = 0.273: **u = −K s, K = [−20.4, −43.9, −147.1, −21.7,
-  −3.74]** (SI units, u in m/s²), on the state predicted over the 4 commands (20 ms) still on their
+  Q = diag(26.5, 144, 491, 2.38, 2.55), R = 0.209: **u = −K s, K = [−19.0, −33.3, −122.3, −17.1,
+  −3.49]** (SI units, u in m/s²), on the state predicted over the 4 commands (20 ms) still on their
   way to the motor. The integral takes up an error in the upright calibration. Back to the
   swing-up past 45°.
-- **Rate:** θ̇ from successive readings through a first-order filter (α = 0.55 per 5 ms). One
-  AS5600 count in a period reads as 0.31 rad/s, so the command ripples while it balances (about
-  1.4 m/s² RMS, 7 N peak to peak at the belt): a hum, inside the force budget (the plot below).
+- **Rate:** θ̇ from successive readings through a first-order filter (α = 0.76 per 5 ms). One
+  AS5600 count in a period reads as 0.31 rad/s (one count of the 600 P/R encoder: 0.52), so the
+  command ripples while it balances (about 1.2 m/s² RMS, 5.5 N peak to peak at the belt): a hum,
+  inside the force budget (the plot below).
 - **Pivot friction:** balanced, the pivot's stick-slip makes the pendulum hunt once its friction
-  passes about 0.5 mN m: 0.1° and 2 mm peak to peak at 0.5 mN m, 0.9° and 15 mm at 1, 4.1° and
-  87 mm at 2.5. Stiff angle and speed gains put that onset late (the first controller hunted
+  passes about 0.5 mN m: 0.1° and 2 mm peak to peak at 0.5 mN m, 1.0° and 19 mm at 1, 4.4° and
+  102 mm at 2.5. Stiff angle and speed gains put that onset late (the first controller hunted
   1.2°, 2.8° and 7.2° there); an observer and friction compensation hardly change it. The pivot
   has a goal, 0.5 mN m, the gate holds the hunting there to 1° and 15 mm, and the firmware's `f`
-  test measures the real pivot ("Pendulum").
-- **Result:** from hanging still at the goal friction, upright in 3.2 s, the cart within ±144 mm.
+  test measures the real pivot ("Pendulum"): 1.14 mN m on the machine so far, so about 1.4° and
+  26 mm of hunting until the pivot is freed.
+- **Result:** from hanging still at the goal friction, upright in 3.6 s, the cart within ±146 mm.
   It must work on 48 robustness runs: pendulum mass and inertia ±20 %, CG ±15 %, cart +20 %; delay
   from the angle reading to the motor 8–20 ms; pivot friction 0–2.5 mN m; upright error ±1°;
   AS5600 or the 600 P/R encoder; each run from hanging still, with a 0.7 rad/s push once it
-  balances. Every run swings up by 4.9 s, holds and recovers, the cart within ±169 mm of ±228. On
-  260 random scenarios none was tuned on, all 260 did (cart within ±178 mm).
+  balances. Every run swings up by 6.0 s, holds and recovers, the cart within ±191 mm of ±228. On
+  3400 random scenarios none was tuned on (`scripts/check_unseen.py`), 3393 did: five never got
+  up and two took the cart to 217 mm, inside the soft limit. The 48 with the masses nudged by
+  0.5 % all pass, 23 times over. No candidate has passed every run of thousands (the controller
+  before this one: 998 of 1000, on the larger motor it assumed); one that passed two more runs was
+  dropped for how one of its failures ended, the cart at 265 mm, past the soft limit.
 
 <img src="renders/52_sim_swingup.png" alt="Simulated run from hanging still: kick, swing-up, catch, push; pendulum angle, cart position, force needed and available">
 
@@ -256,16 +267,23 @@ a loose loop to the tray: allow 400 mm of slack for the full travel.
 | AS5600 SDA / SCL | A4 / A5 (board on 5 V) | 21 / 22 (board on 3.3 V) |
 | or the 600 P/R encoder A / B | 2 / 3 | 18 / 19 |
 
-- **Driver:** 1.5 A, 1/16 microstepping (A4988: MS1-MS3 high), its heatsink on, and a 47-100 µF
-  capacitor across its motor supply if the carrier has none. Set the current with Vref: A4988
-  Vref = 8 × R_sense × 1.5 A, so 0.82 V with 0.068 Ω sense resistors and 1.2 V with 0.1 Ω (read
-  yours); DRV8825 0.75 V. Below about 1.3 A the motor runs short of force (REPORT.md, P1).
-- **Supply:** the 19 V laptop brick. At 12 V the motor loses force above ~0.8 m/s.
+- **Driver:** 1.0 A peak, 1/16 microstepping (A4988: MS1-MS3 high; TMC2209: MS1 and MS2 high),
+  its heatsink on, and a 47-100 µF capacitor across its motor supply if the carrier has none. The
+  current is set for the motor, a 34 mm NEMA 17 rated 0.8 A a phase (label 42HB34F08AB): 1.0 A
+  peak is 0.71 A RMS, 78 % of its rated heat. Set it with the trimpot, reading Vref between its
+  screw and GND with the 19 V on: TMC2209 1.00 V (the volts read as peak amps; never above
+  1.13 V); A4988 Vref = 8 × R_sense × 1.0 A, so 0.54 V with 0.068 Ω sense resistors and 0.80 V
+  with 0.1 Ω (read yours); DRV8825 0.50 V. At 1.5 A, as this said for a larger motor, it runs
+  hot; below about 0.9 A it runs short of force (REPORT.md, P1, P18). A TMC2209 on its own starts
+  in StealthChop, the weaker of its two modes when the cart accelerates hard: if `p` (below)
+  loses steps, switch it to SpreadCycle ([pcb/README.md](pcb/README.md), `JP_MS3`).
+- **Supply:** the 19 V laptop brick. At 12 V this motor loses force above about 0.3 m/s.
 - **Switches** wired normally closed: a broken wire then reads as pressed and stops the cart.
 - **Sensor lead:** SDA and SCL each twisted with a ground, away from the motor wires; over about
   30 cm, set `I2C_HZ` to 100000 at the top of `pendulum.ino`.
 - **Firmware:** `firmware/pendulum` (Arduino IDE or arduino-cli; library FastAccelStepper from the
-  Library Manager). It builds for the Uno, Nano and ESP32. `config.h` is generated from this
+  Library Manager; or PlatformIO: `pio run -d firmware -e nano -t upload`, the boards in
+  `firmware/platformio.ini`). It builds for the Uno, Nano and ESP32. `config.h` is generated from this
   design (`scripts/make_firmware.py`); your wiring and the two direction settings are at the top
   of `pendulum.ino`. An STM32 board does not run FastAccelStepper.
 
@@ -278,14 +296,24 @@ a loose loop to the tray: allow 400 mm of slack for the full travel.
    mid-range. Any key stops the report.
 3. Clamp the frame to the desk (REPORT.md, P11). Pendulum hanging, nothing in its circle.
 4. `h`: homes slowly to the −x switch (bounded stroke; send `s` to abort). If it heads for +x
-   instead, send `s` to stop and set `DIR_HIGH_MOVES_PLUS` to false.
-5. `c`: with the pendulum hanging still: this is its zero, every session.
-6. `d`: nudges the cart and checks the angle's direction; if it is reversed it says so (set
+   instead, send `s` to stop and set `DIR_HIGH_MOVES_PLUS` to false. It stops at x = 0, the
+   middle: 234 mm from where the switch clicked. Measure that once with a ruler: half of it (or a
+   quarter, or twice) means the driver is not at 1/16 microstepping (a jumper not making contact).
+   Every later `h` prints `steps lost`: how far the cart was from where the steps put it. Over
+   1 mm, the motor lost steps since the last homing.
+5. `p`: the drive test. A stroke each way at 60, 80, 100 and 120 % of the run's acceleration, up
+   to its top speed, a homing after each (about a minute in all). `steps lost: 0.0 mm` after every one: the
+   drive gives what the model counts on (the 100 % stroke takes about the force of a run's hardest
+   moment, the 120 % one the reserve). Steps lost at 100 % or below: `r` cannot work, and no
+   controller setting makes it. Then, in this order: Vref (above), the TMC2209's mode, the pulley's
+   set screw on the motor shaft's flat, the belt's tension, every joint in the motor leads.
+6. `c`: with the pendulum hanging still: this is its zero, every session.
+7. `d`: nudges the cart and checks the angle's direction; if it is reversed it says so (set
    `ANGLE_SIGN` to -1) and uses the right one until reset.
-7. `f`: lift the pendulum 30-40° and let go. It prints the pivot's friction (goal 0.5 mN m) and the
+8. `f`: lift the pendulum 30-40° and let go. It prints the pivot's friction (goal 0.5 mN m) and the
    hunting to expect, and re-centres hanging on the true vertical. Over 2.5 mN m, free the pivot
    first ("Pendulum").
-8. `r`: kicks, swings up and balances. `s` stops; `t` streams telemetry (ms, x mm, v mm/s, angle,
+9. `r`: kicks, swings up and balances. `s` stops; `t` streams telemetry (ms, x mm, v mm/s, angle,
    command, mode) to plot. It stops by itself on a limit switch, past the soft limit, or when
    the sensor fails to answer.
 

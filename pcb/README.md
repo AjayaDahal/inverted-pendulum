@@ -17,7 +17,7 @@ Because your current OSOYOO Model-X (L298N) lacks current-chopping, `STEP/DIR`, 
 
 | Option | Amazon Link | Why Choose It |
 |---|---|---|
-| **Teyleten Robot TMC2209 V2.0 (5-Pack + Heatsinks)** | https://www.amazon.com/dp/B09BK57KNY | **Best value & coolest on PETG:** StealthChop makes the NEMA 17 silent, handles 1.5 A cooler than DRV8825/A4988, 1/16 microstepping with jumpers |
+| **Teyleten Robot TMC2209 V2.0 (5-Pack + Heatsinks)** | https://www.amazon.com/dp/B09BK57KNY | **Best value & coolest on PETG:** StealthChop makes the NEMA 17 silent, runs cooler than DRV8825/A4988, 1/16 microstepping with jumpers |
 | **BIGTREETECH TMC2209 V1.3 (6-Pack + Heatsinks)** | https://www.amazon.com/dp/B08WZFK9KT | Well-known 3D-printer brand, same footprint and 1/16 standalone mode |
 | **Budget alternative: DRV8825 + Heatsink 5-pack** | Search `"HiLetgo DRV8825"` or `"KeeYees DRV8825"` on Amazon | Cheapest option (~$8–10 for 5), works identically in the same socket |
 
@@ -25,15 +25,19 @@ Because your current OSOYOO Model-X (L298N) lacks current-chopping, `STEP/DIR`, 
 
 ## 2. StepStick Jumper & Current Setup (`U2`)
 
-Before powering on, set the jumpers on `JP_MS`, `JP_RST`, and `JP_VDD` for **1/16 microstepping** and **1.5 A** motor current (`Vref`):
+Before powering on, set the jumpers on `JP_MS`, `JP_RST`, and `JP_VDD` for **1/16 microstepping**, and the motor current with the driver's trimpot (`Vref`). The current is the motor's, not the driver's: the motor on this machine is a 34 mm NEMA 17 rated **0.8 A** a phase (label `42HB34F08AB`), so the design runs it at **1.0 A peak = 0.71 A RMS** ([`scripts/params.py`](../scripts/params.py), `DRIVE`). This table first gave 1.5 A, for a 1.7 A motor: 1.8 times this motor's rated heat. The motor did run hot on the machine; what the trimpot was set to then was not measured ([REPORT.md](../REPORT.md), P18).
 
-| Driver | `JP_MS1` | `JP_MS2` | `JP_MS3` | `JP_RST` (RST–SLP) | `JP_VDD` (VDD–5V) | `Vref` for 1.5 A peak |
+| Driver | `JP_MS1` | `JP_MS2` | `JP_MS3` | `JP_RST` (RST–SLP) | `JP_VDD` (VDD–5V) | `Vref` for 1.0 A peak |
 |---|---|---|---|---|---|---|
-| **TMC2209** | **ON** | **ON** | **OFF** | **OFF** *(DIAG/INDEX)* | **ON** | **~1.50 V** ($I_{\text{RMS}} \approx 1.06\text{ A}$ on $0.11\,\Omega$ sense; up to $2.12\text{ V}$ for $1.5\text{ A}_{\text{RMS}}$) |
-| **DRV8825** | **OFF** | **OFF** | **ON** | **ON** | **OFF** *(3.3 V internal; never short to 5 V)* | **0.75 V** ($I_{\max} = 2 \times V_{\text{ref}}$) |
-| **A4988** | **ON** | **ON** | **ON** | **ON** | **ON** | **0.82 V** ($0.068\,\Omega$) or **1.20 V** ($0.10\,\Omega$) |
+| **TMC2209** | **ON** | **ON** | **OFF** = StealthChop, **ON** = SpreadCycle *(see below)* | **OFF** *(DIAG/INDEX)* | **ON** | **1.00 V** ($I_{\text{RMS}} = 0.71 \times V_{\text{ref}}$, so the volts read as peak amps; never above **1.13 V**, the motor's 0.8 A RMS) |
+| **DRV8825** | **OFF** | **OFF** | **ON** | **ON** | **OFF** *(3.3 V internal; never short to 5 V)* | **0.50 V** ($I_{\max} = 2 \times V_{\text{ref}}$) |
+| **A4988** | **ON** | **ON** | **ON** | **ON** | **ON** | **0.54 V** ($0.068\,\Omega$) or **0.80 V** ($0.10\,\Omega$): $V_{\text{ref}} = 8 \times R_{\text{sense}} \times I_{\max}$ |
 
 > **Important:** Do **not** fit the `JP_VDD` jumper on a **DRV8825** (its `FAULT` pin sits at the `VDD` position), and do **not** fit `JP_RST` on a **TMC2209** (its `DIAG`/`INDEX` pins sit there).
+
+**Setting `Vref`:** 19 V on, the Nano on USB, the motor plugged in and standing still. Black probe on any `GND`, red probe on the trimpot's metal screw (or the `VREF` pad beside it). Turn the screw a little at a time with a small screwdriver and read again: which way lowers it differs between carriers. Never unplug the motor with the 19 V on.
+
+**TMC2209, `JP_MS3`:** on carriers that follow the SilentStepStick pinout the pin at the `MS3` position is `SPREAD`: open or low is StealthChop (silent), high is SpreadCycle (louder, and the stronger of the two when the cart accelerates hard). Read the silk on yours: if that pin is marked `SPREAD` (or `SPRD`) and the firmware's `p` test loses steps, fit `JP_MS3` and run `p` again. If it is marked `PDN` or `UART`, leave `JP_MS3` off: high there only switches off the driver's standstill current reduction, and the motor runs hotter standing still.
 
 ---
 

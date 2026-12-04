@@ -52,7 +52,7 @@ SC_SLOT = 8.0                            # SC8UU holes slotted +-8 in y: rods 98
 
 # ---------------------------------------------------------------- motor, belt, pulleys
 NEMA17 = dict(side=42.3, length=40.0, hole=31.0, boss=22.0, boss_h=2.0, shaft=5.0, shaft_len=24.0,
-              flat=0.5, chamfer=4.0, torque=0.40, rotor=54e-7)   # N m holding torque, kg m^2
+              flat=0.5, chamfer=4.0, torque=0.26, rotor=38e-7)   # N m holding torque, kg m^2: MOTOR below
 BELT = dict(pitch=8.0, width=20.0, thick=5.6, tooth_h=3.38, pld=0.686, kg_per_m=0.13)  # HTD 8M-20 (calipers: 20.0-20.6)
 BELT_TEETH = 175                         # the closed loop's teeth: counted by the owner, stamped 1400 mm
 TEETH = 20
@@ -165,17 +165,23 @@ DENSITY = {"pla": 1.24, "petg": 1.27}    # g/cm^3, solid
 # ---------------------------------------------------------------- dynamics (sim.py)
 G_ACC = 9.81
 CTRL_HZ = 200                            # control loop
-# motor: a typical 0.40 N m NEMA 17 (17HS4401 class: 1.7 A, 1.5 ohm, 2.8 mH). Check your motor's label.
-MOTOR = dict(i_rated=1.7, r=1.5, l=2.8e-3, pole_pairs=50)
-# driver current (A, set with the driver's Vref), supply (V: the laptop brick in the photos gives 19),
-# and the fraction of that torque relied on (microstep ripple, resonance)
-DRIVE = dict(i_set=1.5, volts=19.0, safety=0.8)
+# motor: the owner's is a 34 mm, 0.8 A NEMA 17 (label 42HB34F08AB), not the 40 mm, 1.7 A, 0.40 N m
+# one first assumed (REPORT.md, P18). Its label gives the current; holding torque (NEMA17), winding
+# resistance and inductance are that class's (34 mm motors wound for 0.4 A and 1.3 A, scaled to
+# 0.8 A), on the weak side, until he measures a coil's resistance. NEMA17's length stays 40: the
+# room a longer motor needs.
+MOTOR = dict(i_rated=0.8, r=6.8, l=9e-3, pole_pairs=50)
+# driver current (A peak per phase; on a TMC2209 carrier Vref in volts is this number, and the rms
+# is 0.71 of it: 1.0 A peak heats the motor 78 % as much as its rated 0.8 A in both phases), supply
+# (V: the laptop brick in the photos gives 19), and the fraction of the torque at speed relied on
+# (microstep ripple, resonance). The firmware's p test checks the real drive against it (P18)
+DRIVE = dict(i_set=1.0, volts=19.0, safety=0.8)
 BELT_TENSION = 15.0                      # N per run (DESIGN.md, "How the belt runs now")
 # Coulomb friction at the cart, N: four SC8UU (seals), the belt flexing round the pulleys; idler
 # journal friction coefficient, PETG on PETG with a drop of grease (dry: ~0.3, twice the drag)
 FRICTION = dict(rails=0.8, belt=0.3, idler_mu=0.15)
-A_MAX = 5.0                              # m/s^2: the most a controller may ask for; the force budget decides
-V_MAX = 1.0                              # m/s cart speed limit (400 rpm)
+A_MAX = 3.2                              # m/s^2: the most a controller may ask for; the force budget decides
+V_MAX = 0.8                              # m/s cart speed limit (300 rpm): above 0.6 the motor's inductance sheds current at 19 V
 STEPS_PER_REV = 200 * 16                 # 1/16 microstepping
 STEP_RATE_MAX = 40000.0                  # steps/s: FastAccelStepper on an ATmega328P manages ~50k
 # What the controller must survive (sim.py, CORNERS): delay from reading the angle to the motor moving

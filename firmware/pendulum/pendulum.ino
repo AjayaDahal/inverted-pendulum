@@ -29,11 +29,11 @@ static const uint8_t PIN_ENC_A = 2, PIN_ENC_B = 3;
 #endif
 
 // ---------------------------------------------------------------- your machine
-#define DIR_HIGH_MOVES_PLUS true  // homing tells you when this must be false
-#define ANGLE_SIGN 1              // the d test tells you when this must be -1
+#define DIR_HIGH_MOVES_PLUS false // homing tells you when this must be false (this machine: false)
+#define ANGLE_SIGN -1             // the d test tells you when this must be -1 (this machine: -1)
 #define USE_ENCODER 1             // 1: the 600 P/R encoder instead of the AS5600
 #define SINGLE_SWITCH 1           // 1: one origin switch on PIN_SW_MINUS (-x); +x guarded by step counter (CFG_X_SOFT)
-#define SINGLE_SWITCH_ACTIVE_HIGH true  // true: NC to GND (open = pressed); flip false if `i` reads inverted
+#define SINGLE_SWITCH_ACTIVE_HIGH true  // true: NC to GND (HIGH = pressed); flip false for NO to GND
 #define I2C_HZ 400000             // 100000 if the sensor lead is longer than about 30 cm
 
 static const uint32_t PERIOD_US = 1000000UL / CTL_HZ;
@@ -46,6 +46,8 @@ Controller ctl;
 enum State : uint8_t { IDLE, RUNNING, FAULT };
 State state = IDLE;
 bool homed = false, calibrated = false, telemetry = false, monitoring = false;
+bool referenced = false;  // the step count has been set at the switch, the motor on ever since
+int32_t off = 0;          // steps: the last homing found the cart this far from where they put it
 float angle_sign = ANGLE_SIGN;
 int32_t hang_ref = 0;  // sensor counts with the pendulum hanging still
 float pivot_tau = -1.0f;  // N m, from the f test
@@ -150,7 +152,7 @@ static bool home() {
       }
     }
     if (!stepper->isRunning()) {
-      return fault(F("homing reached max travel without switch"));
+      return fault(F("homing found no switch"));
     }
   }
 #else
@@ -167,6 +169,7 @@ static bool home() {
     }
   }
 #endif
+  off = referenced ? stepper->getCurrentPosition() + steps(CFG_X_SWITCH) : 0;
   stepper->forceStopAndNewPosition(-steps(CFG_X_SWITCH));
   delay(30);
   stepper->moveTo(-steps(CFG_X_SWITCH - CFG_HOME_BACKOFF), true);
@@ -175,7 +178,29 @@ static bool home() {
   homed = true;
   state = IDLE;
   Serial.println(F("homed: the cart is at x = 0"));
+  if (referenced) {  // how far the cart was from where the steps put it: over 1 mm, steps were lost
+    Serial.print(F("steps lost: "));
+    Serial.print(off * (1000.0f / CFG_STEPS_PER_M), 1);
+    Serial.println(F(" mm"));
+  }
+  referenced = true;
   return true;
+}
+
+static void driveTest() {
+  // A stroke each way at 60, 80, 100 and 120 % of the run's acceleration, up to its top speed, a
+  // homing after each: the switch tells whether the cart went where the steps said. The 100 %
+  // stroke takes about the force of a run's hardest moment, the 120 % one the reserve the design
+  // counts on (DESIGN.md, Driver). A stalled motor moves less than asked, never more: the cart
+  // stays inside.
+  for (uint8_t k = 3; home() && labs(off) <= steps(0.001f) && k <= 6; k++) {
+    Serial.print(k * 20);
+    Serial.println(F("% of the run's acceleration"));
+    stepper->setSpeedInHz(steps(CTL_V_MAX));
+    stepper->setAcceleration(steps(CTL_A_MAX) / 5 * k);
+    stepper->moveTo(steps(0.1f), true);
+    stepper->moveTo(-steps(0.1f), true);
+  }
 }
 
 static bool calibrate() {  // the pendulum hangs still, the cart stands
@@ -216,12 +241,15 @@ static float meanAngle() {  // near hanging, so no wrap at 180 deg matters
   return s / 10.0f + CTL_PI;
 }
 
+static bool ready() {
+  if (homed && calibrated) return true;
+  Serial.println(F("home (h) and calibrate (c) first"));
+  return false;
+}
+
 static void directionTest() {
   // The cart starts towards +x: a hanging pendulum lags behind, so its angle must grow past 180 deg.
-  if (!homed || !calibrated) {
-    Serial.println(F("home (h) and calibrate (c) first"));
-    return;
-  }
+  if (!ready()) return;
   float th0 = meanAngle(), dev = 0.0f;
   int32_t c;
   stepper->setSpeedInHz(steps(0.3f));
@@ -264,7 +292,7 @@ static void pivotTest() {
     Serial.println(F("calibrate (c) first, the pendulum hanging still"));
     return;
   }
-  Serial.println(F("f test: lift the pendulum to 30-40 deg, hold it still, let go; the cart stays put; s aborts"));
+  Serial.println(F("f: lift the pendulum 30-40 deg, hold it still, let go (s aborts)"));
   PivotTest pt;
   pt.reset(0.5f * CTL_PI / 180.0f, 25.0f * CTL_PI / 180.0f);
   bool lifted = false;
@@ -297,7 +325,7 @@ static void pivotTest() {
   }
   float tau, centre;
   if (!pt.result(CTL_MGL, tau, centre)) {
-    Serial.println(F("fewer than 5 swings under 25 deg: far too much friction, or it was not let go"));
+    Serial.println(F("fewer than 5 swings under 25 deg: too much friction, or not let go"));
     return;
   }
   pivot_tau = tau;
@@ -313,8 +341,10 @@ static void pivotTest() {
   Serial.print(F(" deg and "));
   Serial.print(huntAt(mnm, CFG_HUNT_MM), 0);
   Serial.println(F(" mm peak to peak"));
-  if (tau > CFG_PIVOT_MAX) Serial.println(F("too stiff for the swing-up: free the pivot first (DESIGN.md, Pendulum)"));
-  else if (tau > CFG_PIVOT_GOAL) Serial.println(F("above the goal: free the pivot (DESIGN.md, Pendulum)"));
+  if (tau > CFG_PIVOT_GOAL) {
+    Serial.print(tau > CFG_PIVOT_MAX ? F("too stiff for the swing-up") : F("above the goal"));
+    Serial.println(F(": free the pivot (DESIGN.md, Pendulum)"));
+  }
   float s = angle_sign * centre * COUNTS / (2.0f * CTL_PI);  // the true vertical, in counts from the reference
   hang_ref += (int32_t)(s >= 0.0f ? s + 0.5f : s - 0.5f);
 #if !USE_ENCODER
@@ -327,10 +357,7 @@ static void pivotTest() {
 
 // ---------------------------------------------------------------- run
 static void startRun() {
-  if (!homed || !calibrated) {
-    Serial.println(F("home (h) and calibrate (c) first"));
-    return;
-  }
+  if (!ready()) return;
   if (!sensorOk()) {
     fault(F("angle sensor: no magnet or out of range (m)"));
     return;
@@ -442,7 +469,7 @@ static void info() {
 }
 
 static void help() {
-  Serial.println(F("h home (towards -x)  c calibrate (pendulum hanging still)  d direction test  f pivot friction"));
+  Serial.println(F("h home (towards -x)  c calibrate (pendulum hanging still)  d direction test  f pivot friction  p drive test"));
   Serial.println(F("r run  s stop  o motor off (move the cart by hand)  +/- jog 10 mm  m monitor the sensor  i info"));
   Serial.println(F("t telemetry: ms, x mm, v mm/s, angle deg (0 up), u m/s^2, mode (0 swing, 1 balance)"));
 }
@@ -462,11 +489,12 @@ static void commands() {
       case 'c': calibrate(); break;
       case 'd': directionTest(); break;
       case 'f': pivotTest(); break;
+      case 'p': driveTest(); break;
       case 'r': startRun(); break;
       case 's': stopRun(); break;
       case 'o':
         stepper->disableOutputs();
-        homed = false;
+        homed = referenced = false;
         Serial.println(F("motor off: the cart moves by hand; home again (h) after"));
         break;
       case '+': jog(0.01f); break;
@@ -503,7 +531,7 @@ void setup() {
   engine.init();
   stepper = engine.stepperConnectToPin(PIN_STEP);
   if (stepper == NULL) {
-    Serial.println(F("FastAccelStepper cannot use PIN_STEP (Uno/Nano: pin 9 or 10)"));
+    Serial.println(F("PIN_STEP: 9 or 10 on an Uno/Nano"));
     while (true) delay(1000);
   }
   stepper->setDirectionPin(PIN_DIR, DIR_HIGH_MOVES_PLUS);
@@ -512,7 +540,7 @@ void setup() {
   stepper->setForwardPlanningTimeInMs(CFG_PLANNING_MS);
   stepper->disableOutputs();
   Serial.println(F("inverted pendulum: ? for the commands"));
-  if (!sensorOk()) Serial.println(F("warning: angle sensor not found or magnet out of range (m to check)"));
+  if (!sensorOk()) Serial.println(F("warning: no angle sensor or magnet (m)"));
 }
 
 void loop() {

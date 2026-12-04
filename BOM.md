@@ -46,9 +46,9 @@ print times are in [`tracker.md`](tracker.md); where each part goes, in [`DESIGN
 | 6 x 2.5 mm diametric magnet | 1 | diametrically magnetised; most AS5600 boards come with one |
 | AS5600 magnetic encoder board | 1 | corner holes 18-26 mm apart |
 | optional: 600 P/R optical encoder | 1 | instead of the AS5600: 38 mm body, 6 mm shaft, M3 on a 28-32 mm circle |
-| NEMA 17 stepper | 1 | 0.40 N m holding or more (17HS4401 class), 1/16 microstepping |
+| NEMA 17 stepper | 1 | the owner's: 34 mm, 0.8 A a phase, about 0.26 N m holding; 1/16 microstepping |
 | origin mechanical endstop (-x) | 1 |  |
-| stepper driver carrier (A4988 / DRV8825) | 1 | step/dir driver set to 1.5 A, with its heatsink |
+| stepper driver carrier (A4988 / DRV8825) | 1 | step/dir driver (TMC2209, A4988 or DRV8825) set to 1 A peak, with its heatsink |
 | controller (Arduino Uno / Nano or ESP32) | 1 | runs firmware/pendulum (FastAccelStepper: not an STM32) |
 | HTD 8M belt, 20 mm wide | 1 | yours: a closed loop of 175 teeth (1400 mm, your count; the tensioner takes 1380-1420) |
 

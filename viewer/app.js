@@ -412,9 +412,10 @@ renderParts();
 
 // ---- Control & Gate tab
 const sim = man.sim;
+$('twin-u-max').textContent = `±${sim.a_max}`;
 const rows = [
   ['Swing-up time (nom)', `${sim.swing_up_s} s`],
-  ['Max cart excursion (48 runs)', `±${Math.round(sim.x_max_m * 1000)} mm / ±${L.x_soft} mm`],
+  ['Max cart excursion (48 runs)', `±${Math.round(sim.x_max_robust_m * 1000)} mm / ±${L.x_soft} mm`],
   ['LQR Gain K', `[${sim.lqr_K.map(v => v.toFixed(1)).join(', ')}]`],
   ['Travel / Soft limits', `±${L.x_stop} mm / ±${L.x_soft} mm`],
   ['Controller rate', '200 Hz (FastAccelStepper)'],
@@ -526,7 +527,7 @@ function twinApplyTelemetry(ms, x, v, th, u, mode) {
   $('twin-rail-dot').style.left = `${xPct.toFixed(1)}%`;
   $('twin-rail-sw').classList.toggle('pressed', TWIN.swMinus || x <= -L.x_soft);
 
-  const uNorm = Math.max(-1, Math.min(1, u / 3.54));
+  const uNorm = Math.max(-1, Math.min(1, u / man.sim.a_max));
   const uf = $('twin-u-fill');
   uf.style.left = uNorm >= 0 ? '50%' : `${(50 + uNorm * 50).toFixed(1)}%`;
   uf.style.width = `${(Math.abs(uNorm) * 50).toFixed(1)}%`;
@@ -643,9 +644,10 @@ async function twinSend(cmd) {
       else if (ch === '-') { ds.running = false; ds.x = Math.max(-L.x_soft, ds.x - 10); }
       else if (ch === 'o') { ds.running = false; ds.homed = false; twinLog('motor off: move cart by hand; home (h) after'); }
       else if (ch === 'd') { twinLog('direction test passed: motor and angle agree'); }
+      else if (ch === 'p') { ds.running = false; ds.x = 0; ds.homed = true; [60, 80, 100, 120].forEach(pc => { twinLog(`${pc}% of the run's acceleration`); twinLog('homed: the cart is at x = 0'); twinLog('steps lost: 0.0 mm'); }); }
       else if (ch === 'f') { twinLog('pivot friction 0.42 mN m (goal 0.50): balanced hunt ~0.1 deg / 2 mm'); }
       else if (ch === 'i') { twinLog(`${ds.running ? 'running' : 'idle'}, ${ds.homed ? 'homed' : 'not homed'}, ${ds.cal ? 'calibrated' : 'not calibrated'} | x ${ds.x.toFixed(1)} mm | angle ${ds.th.toFixed(2)} deg | switch ok`); }
-      else if (ch === '?') { twinLog('h home  c calibrate  d dir  f pivot  r run  s stop  o off  +/- jog  m sensor  i info  t telemetry'); }
+      else if (ch === '?') { twinLog('h home  c calibrate  d dir  f pivot  p drive test  r run  s stop  o off  +/- jog  m sensor  i info  t telemetry'); }
     }
     return;
   }
@@ -778,7 +780,7 @@ async function twinToggleDemo() {
       const u = tr.u_m_s2 ? tr.u_m_s2[i] : (i > 1 ? ((tr.x_mm[i] - 2 * tr.x_mm[i - 1] + tr.x_mm[Math.max(0, i - 2)]) * tr.fps * tr.fps / 1000) : 0);
       const mode = tr.mode ? tr.mode[i] : (Math.abs(th) < 35 && ds.t > 2.8 ? 1 : 0);
       ds.x = x; ds.th = th;
-      twinHandleLine(`${ms},${x.toFixed(1)},${Math.round(v)},${th.toFixed(2)},${Math.max(-3.54, Math.min(3.54, u)).toFixed(2)},${mode}`);
+      twinHandleLine(`${ms},${x.toFixed(1)},${Math.round(v)},${th.toFixed(2)},${Math.max(-man.sim.a_max, Math.min(man.sim.a_max, u)).toFixed(2)},${mode}`);
     } else {
       twinHandleLine(`${ms},${ds.x.toFixed(1)},0,${ds.th.toFixed(2)},0.00,-1`);
     }
@@ -896,7 +898,7 @@ const CHK_PHASES = [
     title: 'Phase 3 — Mechanical & First Power-On',
     items: [
       { id: 'm_pivot', title: 'Free KP08 bearings & run firmware f test', tag: 'TEST', detail: 'Goal pivot friction <= 0.5 mN·m (~20 swings from 30°).' },
-      { id: 'm_home', title: 'Serial 115200: i (-x switch) -> m (encoder) -> h (home; s aborts) -> c -> d -> r', tag: 'TEST', detail: 'Clamp frame to desk and clear 600 mm pendulum swing circle before r.' },
+      { id: 'm_home', title: 'Serial 115200: i (-x switch) -> m (encoder) -> h (home; s aborts) -> p (drive test) -> c -> d -> r', tag: 'TEST', detail: 'Clamp frame to desk and clear 600 mm pendulum swing circle before r.' },
     ]
   }
 ];

@@ -37,10 +37,12 @@ VIT_NOTES = {
     "AS5600 magnetic encoder board": "corner holes 18-26 mm apart",
     "optional: 600 P/R optical encoder": f"instead of the AS5600: {P.LPD3806['d']:.0f} mm body, "
                                          f"{P.LPD3806['shaft']:.0f} mm shaft, M3 on a 28-32 mm circle",
-    "NEMA 17 stepper": f"{P.NEMA17['torque']:.2f} N m holding or more (17HS4401 class), 1/16 microstepping",
+    "NEMA 17 stepper": f"the owner's: 34 mm, {P.MOTOR['i_rated']:g} A a phase, about {P.NEMA17['torque']:.2f} N m holding; "
+                       f"1/16 microstepping",
     "mechanical endstop": f"single -x origin lever switch on a {P.ENDSTOP['pcb'][0]:.2f} x {P.ENDSTOP['pcb'][1]:.2f} mm board, "
                           f"holes {P.ENDSTOP['hole_dy']:.2f} mm apart (+x guarded by step counter)",
-    "stepper driver carrier (A4988 / DRV8825)": f"step/dir driver set to {P.DRIVE['i_set']:g} A, with its heatsink",
+    "stepper driver carrier (A4988 / DRV8825)": f"step/dir driver (TMC2209, A4988 or DRV8825) set to {P.DRIVE['i_set']:g} A peak, "
+                                                f"with its heatsink",
     "controller (Arduino Uno / Nano or ESP32)": "runs firmware/pendulum (FastAccelStepper: not an STM32)",
 }
 

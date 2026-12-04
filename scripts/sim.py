@@ -50,21 +50,26 @@ HUNT_TAUS = sorted({0.0, 0.00025, P.PIVOT_FRICTION_GOAL, 0.001, 0.0015, 0.002, P
 HUNT_LIMIT = dict(theta_pp_deg=1.0, cart_pp_mm=15.0)
 
 
-def _robust_runs():
-    """(plant scale, scenario, push, start angle) of every run: PLANTS x CORNERS with the push
-    alternating in direction, then 24 random runs inside the same bounds (fixed seed): the model
-    errors together, conditions between the corners, the pendulum resting off vertical."""
+def random_runs(n, seed):
+    """n random runs inside the bounds: the model errors together, conditions between the corners,
+    the pendulum resting off vertical."""
     import random
-    runs = [(scale, sc, PUSH if (i + j) % 2 == 0 else -PUSH, math.pi)
-            for j, sc in enumerate(CORNERS) for i, scale in enumerate(PLANTS)]
-    rng = random.Random(7)
-    for k in range(24):
+    rng = random.Random(seed)
+    runs = []
+    for k in range(n):
         s1, s2 = rng.uniform(0.8, 1.2), rng.uniform(0.85, 1.15)
         scale = dict(m_p=s1, l=s2, J=s1 * s2 * rng.uniform(0.95, 1.05), m_eff=rng.uniform(1.0, 1.2))
         sc = dict(delay=rng.uniform(*P.ACT_DELAY), tau=rng.uniform(0.0, P.PIVOT_FRICTION),
                   offset=rng.uniform(-P.ANGLE_OFFSET, P.ANGLE_OFFSET), counts=rng.choice((4096, 2400)))
         runs.append((scale, sc, PUSH if k % 2 == 0 else -PUSH, math.pi + rng.uniform(-0.05, 0.05)))
     return runs
+
+
+def _robust_runs():
+    """(plant scale, scenario, push, start angle) of every run: PLANTS x CORNERS with the push
+    alternating in direction, then 24 random runs inside the same bounds (fixed seed)."""
+    return [(scale, sc, PUSH if (i + j) % 2 == 0 else -PUSH, math.pi)
+            for j, sc in enumerate(CORNERS) for i, scale in enumerate(PLANTS)] + random_runs(24, 7)
 
 
 ROBUST = _robust_runs()
@@ -382,12 +387,12 @@ def _plant(m, scale):
     return p
 
 
-def evaluate(m, cand, stop_on_fail=False):
-    """Every ROBUST run of a candidate, worst values over all of them. `partial` scores how far a
-    failed run got (0..1), for the search."""
+def evaluate(m, cand, stop_on_fail=False, runs=None):
+    """Every ROBUST run of a candidate (or `runs`), worst values over all of them. `partial` scores
+    how far a failed run got (0..1), for the search."""
     g = gains(m, cand)
     ev = dict(runs=0, fails=[], x_max=0.0, t_worst=0.0, margin=float("inf"), f_max=0.0, v_max=0.0, partial=0.0)
-    for k, (scale, sc, push, th0) in enumerate(ROBUST):
+    for k, (scale, sc, push, th0) in enumerate(ROBUST if runs is None else runs):
         r = simulate(_plant(m, scale), g, sc, push=push, theta0=th0)
         ev["runs"] += 1
         ev["x_max"] = max(ev["x_max"], r["x_max"])
@@ -430,17 +435,25 @@ def hunting(m, g):
 # (1/s) and centring kx (1/s^2), energy sharpness ke and target e_ref (of m g l above upright rest); catch (deg from upright, and
 # the largest theta + omega / w0 in rad: coasting into the top); kick (m/s^2, s each way); pred:
 # periods of commands still on their way to the motor that the balance law looks past; alpha:
-# rate filter. For the HTD 8M drive: tune_controller.py, then a local search scoring 60 more random
-# runs and the balanced hunting; of six that passed all, this one did best on 260 random scenarios
-# none was tuned on (same bounds): with the sliced masses all 260 swung up, held and took the push;
-# cart within +-190 mm. The printed shaft (2026-11-17; m l and J the same to 0.02 %) then failed run
-# 34, caught at 35 deg and run into the 1 m/s limit: it had been on a knife edge. Catch narrowed
-# from (37.6 deg, 0.145 rad) to (35, 0.12): all 48, all 260 unseen, and the 48 again with J, m and
-# the cart's mass nudged by up to 0.5 % (REPORT.md, P17). A local re-tune passing the 48 did worse
-# on the unseen (258 of 260).
+# rate filter.
+# For the owner's motor (0.8 A, 34 mm: REPORT.md, P18), 2026-12-03: the one before it (a_max 3.54,
+# pump 0.655, for a 1.7 A motor at 1.5 A) keeps 0.26 N of this motor's force in hand on the 48
+# (0.88 N on the motor it assumed) and runs out on about 2 % of the runs it was not tuned on.
+# Candidates tuned on the 48 alone then stalled below the top on 3 to 5 of 308 runs they were not
+# tuned on (a pendulum both light and short on a stiff pivot: more friction against its own m g l
+# than any of the 48), and the best of a second search failed run 32 for 3 in 10 nudges of 0.5 % in
+# J, m and the cart's mass (P17 again). This one was tuned on the 48, on tune_controller.hard_runs
+# and five more such runs, and on the 48 nudged three times over; then check_unseen.py, on runs none
+# was tuned on (seeds 777, 999, 4242, 31337): 3393 of 3400 random ones, and all of the 48 nudged 23
+# times over. Of the seven, five never get up and two take the cart to 217 mm: inside the soft
+# limit. Another candidate passed two more (3395) and was dropped: one of its five ran the cart to
+# 265 mm, past the soft limit. No candidate passes every run of thousands (the one that passed all
+# of a first thousand failed 4 of the next; the controller before this one, on the motor it
+# assumed, 998 of 1000): compare on the same runs, on more than one seed, and read how the failures
+# end.
 CANDIDATES = [
-    dict(q=(24.448, 373.58, 379.009, 4.503, 3.825), r=0.273, a_max=3.54, pump=0.655, ks=13.042, lead=0.085, xp=1.155,
-         kx=22.704, kv=6.001, ke=3.323, catch=(35.0, 0.12), e_ref=0.102, kick=(3.54, 0.136), pred=4, alpha=0.552),
+    dict(q=(26.537, 143.951, 491.034, 2.383, 2.549), r=0.209, a_max=2.96, pump=0.72, ks=9.526, lead=0.172, xp=0.897,
+         kx=16.207, kv=4.429, ke=3.734, catch=(40, 0.066), e_ref=0.103, kick=(2.595, 0.1), pred=4, alpha=0.759),
 ]
 
 
@@ -466,7 +479,7 @@ def run(write=True, verbose=True):
                     effective_kg=round(m["m_eff"], 3), pendulum_kg=round(m["m_p"], 4), cg_m=round(m["l"], 4),
                     J_kgm2=round(m["J"], 6), cart_parts=m["cart_parts"], pendulum_parts=m["pend_parts"]),
         limits=dict(a_max=cand["a_max"], v_max=P.V_MAX, x_soft_m=m["x_soft"], drive=dict(P.DRIVE),
-                    motor_N={f"{v:g} m/s": round(motor_force(v), 2) for v in (0.0, 0.5, 1.0)},
+                    motor_N={f"{v:g} m/s": round(motor_force(v), 2) for v in (0.0, 0.6, P.V_MAX)},
                     friction_N=round(f_total, 2), friction_parts=f_parts),
         natural_rad_s=round(g["w0"], 3),
         controller=dict(q=list(cand["q"]), r=cand["r"], pump_m_s=cand["pump"], ks=g["ks"], lead_s=g["lead"],
