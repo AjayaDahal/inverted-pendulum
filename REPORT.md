@@ -30,7 +30,7 @@ laid flat and the idler off the machine on its axle (M5, M6).
 | G1-G9 | Found by the gate while designing v1, and by the owner's slicer | | all fixed (below) |
 | M1-M7 | The measuring photos: frame, rods and belt not as modelled; the belt's teeth and the idler from the third set; then the frame's profile, by calipers | major: the parts would not have fitted | fixed: design rebuilt to the measurements (below) |
 | O1-O4 | Open: to confirm on the real machine | | O1, O2 closed (the frame's height and the belt's teeth, measured); O4 closed (a printed shaft); O3 to confirm (below) |
-| P1-P18 | Premortem: how the finished machine could still fail; then the first runs on it | | fixed in the design, controller or firmware; P3, P9-P16 also need a check on the machine; P18 open: the cart follows a tenth to a quarter of what is commanded (below) |
+| P1-P19 | Premortem: how the finished machine could still fail; then the first runs on it | | fixed in the design, controller or firmware; P3, P9-P16 also need a check on the machine; P18 open: the drive dies under a second into a run and stays dead; P19 fixed: `s` let the cart coast (below) |
 | R1-R16 | Printing: an audit of the 3MFs and G-code and a premortem of the prints, before the first one; then the first carriage plate, which did not go on its blocks and then would not clamp; then multi-plate GUI grid offset | P1 print: walls laid in mid-air (the thrust stand's crank fault); a printed plate that did not fit; 3MF multi-plate boundary error in Anycubic Slicer Next GUI | R1-R5, R16 fixed and gated, R11 done; R7-R10 are checks at print time; R12, R13 open: measurements from the owner (SC8UU & endstop PCB done); R14 a check at assembly; R15 fixed, shims for the printed plate (below) |
 | SW-1–SW-5 | Stationary −x origin switch mount & single-switch homing premortem | mechanical wall, overhang crush, pin rocking, homing runaway & serial newline abort | all fixed in `switch_mount` & `pendulum.ino`, gated (below) |
 
@@ -195,6 +195,7 @@ rest on paper. The first version of the controller failed most of them in simula
 | P16 | Balanced, the pendulum hunts | settled state in the sim | fixed: pivot goal, `f` test, gate bound; check: free the pivot |
 | P17 | A robustness run on a knife edge | the gate, after the printed shaft | fixed: narrower catch, checked on unseen and nudged runs |
 | P18 | The motor is smaller than assumed, and on the machine the cart does not follow | the owner's telemetry of the first swing-ups | model and controller fixed for the real motor; **open:** why the cart follows a tenth to a quarter of what is commanded (`p` test) |
+| P19 | `s` and two faults stop the cart with next to no deceleration | the owner's telemetry: the step count ran on 1.1 m after `s` | fixed: full braking, checked on the board |
 
 **P1. The motor runs out of force.** The old check took half the holding torque (8.4 N at the
 belt) against what the motion asks plus 1 N of friction, and the worst case already asked
@@ -367,6 +368,27 @@ dead output in the driver (the motor's leads were pulled while it was wired up).
 that the switch reads pressed by hand. *Check, power off:* at the motor's plug two pairs of pins
 read the same few ohms and nothing across pairs; each pair lands on 1A/1B and 2A/2B; then another
 driver. With the motor on (after any jog) the cart must not move under a firm push.
+
+*The first run after the owner's repair (same evening; what he repaired is not known).* Jogs
+moved the pendulum by degrees again. `r`: for the first 0.6 s the cart delivered about 0.8 of the
+commanded motion (a real stroke, to 478 mm/s); from 0.9 s on, nothing: the pendulum coasted down
+at the pivot's friction rate (1.5 deg a half swing, 1.7 by the `f` test's 1.14 mN m), and the
+controller's later kicks from rest moved it by not one count. Minutes later jogs still did
+nothing, before and after `o` (the driver's enable taken high, then low): so not a stall, which
+picks up again at the next reversal, and not the TMC2209's short-circuit latch, which an enable
+cycle clears. The drive dies in the first hard stroke and stays dead until what he did is done
+again: a joint that opens (a motor lead, twice before), or the supply. *Check, with the motor
+dead:* 19 V across C1; the motor energised (after a jog) limp or humming; and what the repair was.
+
+**P19. `s` let the cart coast.** (2026-12-03, from the same telemetry.) After the first `s` the
+commanded position ran on from +17 to −86 mm in 3 s, after the second it ran 1.1 m, the board
+still saying homed. The run sets the stepper's acceleration to each command, and the library's
+`stopMove()` slows at the acceleration last set: between kicks that is next to nothing. With the
+motor alive the cart would have gone slowly into an end stop. The soft-limit and sensor faults
+stopped the same way. *Fix:* `halt()` sets the run's full acceleration before stopping (`s`, a
+sensor fault); past the soft limit, 10 mm from the end stop, the steps stop at once and the cart
+must be homed again, as on the limit switch. *Checked* on the board, the driver off: six runs
+stopped at 6 to 55 mm/s with commands of 0.01 to 0.34 m/s², the count stood within 2.2 mm.
 
 Two ideas of the owner's, for after `p` passes. Pumping harder when the swing stalls: the pump law
 already does all the motor can, and past that a stepper gives less, not more. A weight at the

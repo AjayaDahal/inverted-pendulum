@@ -375,8 +375,14 @@ static void startRun() {
   Serial.println(F("running: s stops"));
 }
 
-static void stopRun() {
+static void halt() {  // stopMove alone slows at the last command's acceleration, which can be next to none
+  stepper->setAcceleration(steps(CTL_A_MAX));
+  stepper->applySpeedAcceleration();
   stepper->stopMove();
+}
+
+static void stopRun() {
+  halt();
   if (state == RUNNING) state = IDLE;
   Serial.println(F("stopped"));
 }
@@ -404,16 +410,17 @@ static void controlStep() {
   }
   int32_t c;
   if (!readCounts(c)) {
-    stepper->stopMove();
+    halt();
     fault(F("angle sensor read failed"));
     return;
   }
   float th = angleFrom(c);
   float x = stepper->getCurrentPosition() / CFG_STEPS_PER_M;
   float v = stepper->getCurrentSpeedInMilliHz(false) * 0.001f / CFG_STEPS_PER_M;
-  if (fabsf(x) > CFG_X_SOFT) {
-    stepper->stopMove();
-    fault(F("soft limit: the cart ran past it"));
+  if (fabsf(x) > CFG_X_SOFT) {  // the end stop is 10 mm on: no room to slow down
+    stepper->forceStop();
+    homed = false;
+    fault(F("soft limit: home again (h)"));
     return;
   }
   float u = ctl.step(th, x, v);

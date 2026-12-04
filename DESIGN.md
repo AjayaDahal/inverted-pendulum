@@ -314,8 +314,8 @@ a loose loop to the tray: allow 400 mm of slack for the full travel.
    hunting to expect, and re-centres hanging on the true vertical. Over 2.5 mN m, free the pivot
    first ("Pendulum").
 9. `r`: kicks, swings up and balances. `s` stops; `t` streams telemetry (ms, x mm, v mm/s, angle,
-   command, mode) to plot. It stops by itself on a limit switch, past the soft limit, or when
-   the sensor fails to answer.
+   command, mode) to plot. It stops by itself on a limit switch or past the soft limit (home again
+   after either), or when the sensor fails to answer.
 
 ## Assembly order
 
