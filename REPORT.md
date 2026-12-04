@@ -355,6 +355,19 @@ stroke each way at 60, 80, 100 and 120 % of the run's acceleration, a homing aft
 `p` loses no steps (DESIGN.md, "First power-on"), and after `h` the cart stands 234 mm from where
 the switch clicked.
 
+*The first test of the new firmware (2026-12-03, evening).* Vref at about 0.9 V (the owner's
+meter), the firmware above. `h` stepped its whole 488 mm stroke and found no switch. Jogged from
+the host in 10 mm moves at 50 mm/s, 2000 mm commanded towards −x and then 2100 mm towards +x, the
+switch never read pressed and the pendulum's encoder did not move one count; the owner saw the
+motor turn "very slowly, barely". That rules the microstep jumper out as the whole cause: at 1/64,
+the smallest scale the driver has (a quarter), 1906 mm commanded crosses the whole travel. At jog
+speed a stepper with both phases driven either steps or holds, so a phase is missing: a coil's
+path open or the coils paired wrongly at the plug (two motor-lead faults were found before), or a
+dead output in the driver (the motor's leads were pulled while it was wired up). Not yet checked:
+that the switch reads pressed by hand. *Check, power off:* at the motor's plug two pairs of pins
+read the same few ohms and nothing across pairs; each pair lands on 1A/1B and 2A/2B; then another
+driver. With the motor on (after any jog) the cart must not move under a firm push.
+
 Two ideas of the owner's, for after `p` passes. Pumping harder when the swing stalls: the pump law
 already does all the motor can, and past that a stepper gives less, not more. A weight at the
 pendulum's tip (he has a steel ball): 40 g there would take the pivot friction's share of m g l
