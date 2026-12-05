@@ -4,6 +4,11 @@ Every print file is made from the command line and checked before it is printed.
 (Anycubic Kobra S1, 0.4 mm nozzle, 250 mm bed), two materials, one per plate. The slicer is
 Anycubic Slicer Next 2.0.0.3 (set `PENDULUM_SLICER` if it is not at
 `C:\Program Files\AnycubicSlicerNext\AnycubicSlicerNext.exe`); the setup is the VTOL project's.
+The files changed on 2026-12-04 (`cable_clip`, `clamp_jaw`, `motor_mount`, `motor_pulley`,
+`electronics_tray`, `pivot_bridge`, `switch_mount`, the plates `petg_1_belt_drive`,
+`petg_2_pulleys_pivot` and `pla_2_bridge_clamp_tray`, both projects and `fixes/tray_spacers_pla`)
+were sliced with 2.0.0.7 on Linux (`PENDULUM_SLICER=/usr/bin/AnycubicSlicerNext`), from the same
+presets; each file's first lines name its slicer.
 
 ## What to print from
 
@@ -49,7 +54,8 @@ The plates, their parts, masses and times: [`tracker.md`](tracker.md). Start wit
    holds PETG to the PLA's flow limit, 8 mm³/s instead of 10: a PETG plate prints the same lines
    about 9 % slower there than from its own file.)
 6. `make_to_print.py`: the one project of the parts still to print. It drops the parts you keep
-   (`HAVE`) and the other sensor's, puts `MAYBE` parts on beds of their own, and packs the rest
+   (`HAVE`: every copy not in `TO_PRINT`) and the other sensor's (`params.SENSOR` is the one on
+   the machine), puts `MAYBE` parts on beds of their own, and packs the rest
    first-fit, largest first, one material per bed (`plates.py`'s layout): the PETG beds first, then
    the PLA ones, each named with its material ("PETG 1/2"). Each bed is built like the complete
    project's. `--verify` (run by `build_all.py`) slices each bed of the project, and
@@ -88,9 +94,11 @@ plates keep their gap from the brims. The 287 mm `pendulum_arm` lies diagonally 
 
 ## What the gate checks
 
-`python scripts/check_parts.py` (also in CI, on the committed files), checks `bed`, `overhang`,
-`air` and `files`:
+`python scripts/check_parts.py` (also in CI, on the committed files), checks `parts`, `bed`,
+`overhang`, `air` and `files`:
 
+- Every print-ready file is one closed solid: no loose body, no edge shared by more or fewer than
+  two faces (REPORT.md, Q9, Q10, Q24).
 - Every print-ready part fits the bed with 5 mm to spare on each side and stands on z = 0; every
   plate keeps its parts and their brims 10 mm inside the bed; every copy in the print table is on
   exactly one plate; every part taller than the square root of its first layer's area has a brim.

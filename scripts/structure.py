@@ -19,6 +19,10 @@ from build123d import extrude
 
 F = P.FIT
 NUT3, NUT5 = P.NUT["M3"], P.NUT["M5"]
+# The KP08s' bolts: M4, the size their feet's 4.8 mm holes take (params.KP08, REPORT.md Q2)
+KP_BOLT = P.KP08["bolt"]
+KP_NUT = P.NUT[KP_BOLT]
+KP_NUT_POCKET = 6.0                        # depth of their nuts' pockets in the bridge's underside
 
 
 def _chamfered_rect(x0, x1, y0, y1, c):
@@ -79,10 +83,10 @@ def pivot_bridge():
                  z0, z0 + fl_t)
     for x, y in BRIDGE_BOLTS:
         b -= slot_z(P.D_M5 / 2, x, y - P.BRIDGE_SLIDE, x, y + P.BRIDGE_SLIDE, z0 - 1, z0 + fl_t + 1)
-    for y in (P.Y_KP_F, P.Y_KP_R):        # KP08 bolts, nuts in pockets from below
+    for y in (P.Y_KP_F, P.Y_KP_R):        # KP08 bolts (M4: their feet's holes are 4.8 mm), nuts in pockets from below
         for sx in (-1, 1):
-            b -= cyl_z(P.D_M5 / 2, sx * P.KP08["j"] / 2, y, z0 - 1, z1 + 1)
-            b -= hex_z(NUT5[0] + 0.3, sx * P.KP08["j"] / 2, y, z0 - 1, z0 + 6.0, turn=90)
+            b -= cyl_z(P.D_M4 / 2, sx * P.KP08["j"] / 2, y, z0 - 1, z1 + 1)
+            b -= hex_z(KP_NUT[0] + 0.3, sx * P.KP08["j"] / 2, y, z0 - 1, z0 + KP_NUT_POCKET, turn=90)
     # sensor tower
     yt0, yt1 = P.Y_TOWER, P.Y_TOWER + P.TOWER_T
     zt1 = P.Z_SHAFT + 23.0
@@ -205,6 +209,11 @@ def clamp_jaw():
     j = box(-hx, hx, -hy, hy, z_jaw0, z_jaw0 + c["jaw_base"])
     j += box(-hx, hx, -c["chan"] + 0.2, c["chan"] - 0.2, z_jaw0 + c["jaw_base"] - 0.01, P.Z_RUN_LAND)
     j -= rack_grooves(-hx - 5, hx + 5, P.Z_RUN_LAND, -c["chan"] - 1, c["chan"] + 1)
+    # the last seat at each end breaks through the jaw's end face just under the land, and left a sliver 0.02 mm
+    # wide above it, joined to nothing: the ridge's last half millimetre comes off down to the seats' depth
+    for sx in (-1, 1):
+        j -= box(*sorted((sx * (hx - 0.5), sx * (hx + 1))), -c["chan"] - 1, c["chan"] + 1,
+                 P.Z_RUN_LAND - P.GROOVE_DEPTH, P.Z_RUN_LAND + 1)
     for sx in (-1, 1):
         for sy in (-1, 1):
             j -= cyl_z(P.D_M3 / 2, sx * c["screw_x"], sy * c["screw_y"], z_jaw0 - 1, z_jaw0 + c["jaw_base"] + 1)
@@ -235,6 +244,12 @@ def _saddle_bolts(s, x_end_sign, bolts):
     return s
 
 
+MOTOR_SCREW = 8.0                          # the motor's own M3 x 8
+MOTOR_SCREW_SPARE = 0.2                    # they stop this far short of the end of the motor's thread
+# Their heads' counterbore. The screws go the motor's thread depth less the spare (an M3 x 8 may be 8.3 long), so
+# the heads stand that spare proud of the plate, still 0.8 mm from the pulley's flange. At 3.2 mm, as drawn for the
+# usual 4.5 mm thread, they stopped on the end of this motor's 4 mm thread before they clamped it (REPORT.md, Q4)
+CB_MOTOR = (P.MOTOR_PLATE_Y[1] - P.MOTOR_PLATE_Y[0]) - (MOTOR_SCREW - P.NEMA17["thread"]) - MOTOR_SCREW_SPARE
 MOTOR_SADDLE_Y = (P.MOTOR_PLATE_Y[0],
                   min(P.MOTOR_PLATE_Y[1] + 32.0, P.Y_POST - P.EXT / 2 - P.BRACKET - P.BRACKET_CLEAR))
 MOTOR_BOLTS = {face: [(MOTOR_SADDLE_Y[0] + 8.5, P.Z_BAR_SLOTS[0]), (MOTOR_SADDLE_Y[1] - 8.0, P.Z_BAR_SLOTS[-1])]
@@ -246,8 +261,8 @@ IDLER_BOLTS = {"in": [], "out": [(y, z) for z in P.Z_BAR_SLOTS for y in (-19.0, 
 def motor_mount():
     """Hangs the NEMA 17 under the -x top end bar, shaft along y, pulley on the belt plane (inboard
     of the bar when the belt is short: a web under the bar carries it). Saddle (4 x M5 into T-nuts
-    in the bar's side faces, clear of the corner brackets), motor plate with the screw heads sunk so
-    the pulley's flange clears them, and side walls either side of the motor body."""
+    in the bar's side faces, clear of the corner brackets), motor plate with the screw heads sunk
+    (CB_MOTOR) so the pulley's flange clears them, and side walls either side of the motor body."""
     m = P.NEMA17
     y0, yb = MOTOR_SADDLE_Y
     y1 = P.MOTOR_PLATE_Y[1]
@@ -265,9 +280,25 @@ def motor_mount():
         for sz in (-1, 1):
             x, z = P.X_MOTOR + sx * m["hole"] / 2, P.Z_PULLEY + sz * m["hole"] / 2
             s -= cyl_y(P.D_M3 / 2, x, z, y0 - 1, y1 + 1)
-            s -= cyl_y(P.HEAD["M3"][0] / 2 + F, x, z, y0 - 1, y0 + CB3)
+            s -= cyl_y(P.HEAD["M3"][0] / 2 + F, x, z, y0 - 1, y0 + CB_MOTOR)
     s -= box(x0 + 6.0, x1 - 6.0, y1 + 6.0, yb + 1, zb - 5.0, zb + 0.01)           # cable slot in the floor
     return _saddle_bolts(s, -1, MOTOR_BOLTS)
+
+
+def set_screw_z():
+    """Where the motor pulley's set screw sits, from the pulley's back face (the flange's, on the bed, 1 mm from
+    the motor's plate): SET_SCREW_IN from the tip of the shortest shaft the motor's sheet allows, so it bears on
+    the shaft's flat with its whole end, but no further out than the middle of the teeth. The shaft was taken as
+    24 mm and the screw sat in the middle: on this motor's 20 mm shaft, on its very tip (REPORT.md, Q1)."""
+    return min(P.FLANGE_T + P.TOOTH_W / 2, shaft_in_pulley(-P.NEMA17["shaft_tol"]) - SET_SCREW_IN)
+
+
+def shaft_in_pulley(dl=0.0):
+    """How far the motor's shaft (dl longer than its nominal length) reaches into the pulley from its back face."""
+    return P.NEMA17["shaft_len"] + dl - (P.Y_MOTOR_FACE - P.PULLEY_W / 2)
+
+
+SET_SCREW_IN = 4.0                         # the set screw's axis from the shaft's tip: its 1.5 mm radius and 2.5 more
 
 
 def pulley_body(bore="motor"):
@@ -282,15 +313,21 @@ def pulley_body(bore="motor"):
         flat = P.NEMA17["shaft"] / 2 - P.NEMA17["flat"] + 0.1      # bore's flat, facing the set screw
         p -= cyl_z(d / 2, 0, 0, -1, P.PULLEY_W + 1)
         p += box(flat, d / 2 + 0.5, -3.0, 3.0, 0, P.PULLEY_W)
-        zc = P.FLANGE_T + P.TOOTH_W / 2
+        zc = set_screw_z()
         r_root = P.R_TIP - P.GROOVE_DEPTH
         p -= cyl_x(1.7, 0, zc, 0, r_root + 1)                                # set screw, radial along +x
-        p -= cyl_x(P.HEAD["M3"][0] / 2 + 0.3, 0, zc, 13.0, r_root + 2)       # its head sunk below the teeth
-        p -= box(6.2, 6.2 + NUT3[1] + 0.3, -(NUT3[0] + 0.3) / 2, (NUT3[0] + 0.3) / 2,
-                 zc - (NUT3[0] + 0.3) / 2 / math.cos(math.radians(30)), P.PULLEY_W + 1)   # nut drops in from the front
+        p -= cyl_x(P.HEAD["M3"][0] / 2 + 0.3, 0, zc, SET_SCREW_SEAT, r_root + 2)   # its head sunk below the teeth
+        # its nut drops in from the back face (the motor's side) to the slot's end, which is where the screw
+        # finds it: start the screw before the pulley goes on the shaft, where the nut is out of reach
+        p -= box(SET_NUT_X[0], SET_NUT_X[1], -(NUT3[0] + 0.3) / 2, (NUT3[0] + 0.3) / 2,
+                 -1, zc + (NUT3[0] + 0.3) / 2 / math.cos(math.radians(30)))
     else:
         p -= cyl_z(4.2, 0, 0, -1, P.PULLEY_W + 1)
     return p
+
+
+SET_SCREW_SEAT = 13.0                      # radius of the set screw's head seat
+SET_NUT_X = (6.2, 6.2 + NUT3[1] + 0.5)     # its nut's slot, radially: the nut's thickness and room to drop in
 
 
 def _pulley_to_assembly(x):
@@ -418,6 +455,8 @@ def switch_mount():
     blk -= box(-P.X_END - rc, -P.X_END + rc, P.Y_SWITCH - r5, P.Y_SWITCH + r5, z_step - L, z_step + 0.02)
     blk -= box(-P.X_END - r5, -P.X_END + r5, P.Y_SWITCH - r5, P.Y_SWITCH + r5, z_step - 2 * L, z_step - L + 0.02)
     blk -= cyl_z(r5, -P.X_END, P.Y_SWITCH, P.FRAME_H - 2.0, z_step - 2 * L + 0.02)
+    # the key ends 1 mm short of the bolt: as wide as the bolt's hole, it met it in two knife edges (REPORT.md, Q10)
+    blk -= cyl_z(r5 + 1.0, -P.X_END, P.Y_SWITCH, P.FRAME_H - 2.0, P.FRAME_H)
     # open-ended solder-pin relief slot for microswitch legs (separated from M5 bore by solid rib)
     blk -= box(-324.0, x1 + 1.0, P.Y_SWITCH - 6.0, P.Y_SWITCH + 6.0, zt - 2.4, zt + 1.0)
     xh = -g["x_pcb"][1] + e["hole_x_off"]
@@ -534,8 +573,12 @@ def coupler():
     a = NUT3[0] + 0.3
     for ym in (y0 + 4.0, y1 - 6.0):
         k -= cyl_z(P.D_M3 / 2, 0, ym, P.Z_SHAFT, P.Z_SHAFT + c["r"] + 1)
-        k -= box(-c["r"] - 1, a / math.sqrt(3), ym - a / 2, ym + a / 2, P.Z_SHAFT + 4.6, P.Z_SHAFT + 4.6 + NUT3[1] + 0.3)
+        k -= box(-c["r"] - 1, a / math.sqrt(3), ym - a / 2, ym + a / 2, P.Z_SHAFT + COUPLER_NUT_Z,
+                 P.Z_SHAFT + COUPLER_NUT_Z + NUT3[1] + 0.3)
     return k
+
+
+COUPLER_NUT_Z = 4.6                        # the coupler's nut slots, from the axis
 
 
 # ================================================================== cables and electronics
@@ -545,7 +588,7 @@ def electronics_tray():
     t = P.TRAY
     y0 = P.FRAME_W / 2
     tr = prism_xy(_chamfered_rect(-t["x"] / 2, t["x"] / 2, y0 + 2.0, y0 + 2.0 + t["y"], 6.0), 0, t["t"])
-    tr += box(-t["x"] / 2, t["x"] / 2, y0 + 0.2, y0 + 5.0, 0, P.EXT - 1.0)
+    tr += box(-t["x"] / 2, t["x"] / 2, y0 + TRAY_WALL[0], y0 + TRAY_WALL[1], 0, P.EXT - 1.0)
     for row in range(5):
         y = y0 + 22.0 + 20.0 * row
         for sx in (-1, 1):
@@ -553,10 +596,14 @@ def electronics_tray():
     for x in (-t["x"] / 2 + 6.0, t["x"] / 2 - 6.0):
         for y in (y0 + 30.0, y0 + 70.0):
             tr -= box(x - 1.5, x + 1.5, y - 3.0, y + 3.0, -1, t["t"] + 1)
+    # The bolts' heads sit on the wall's outer face. Sunk 2.8 mm into it, as first drawn, an M5 x 10 reached 8 mm
+    # into a slot some 6 mm deep, and stopped on its floor before it clamped the tray (REPORT.md, Q8)
     for sx in (-1, 1):
         tr -= cyl_y(P.D_M5 / 2, sx * 50.0, P.EXT / 2, y0 - 1, y0 + 6.0)
-        tr -= cyl_y(P.HEAD["M5"][0] / 2 + F, sx * 50.0, P.EXT / 2, y0 + 2.2, y0 + 6.0)
     return tr
+
+
+TRAY_WALL = (0.2, 5.0)                     # the tray's upright wall, from the long member's outer face
 
 
 def cable_clip():
@@ -566,9 +613,15 @@ def cable_clip():
     z0 = P.EXT
     c = box(-14.0, 14.0, y - 7.0, y + 7.0, z0, z0 + 4.0)
     c -= cyl_z(P.D_M5 / 2, -7.0, y, z0 - 1, z0 + 5)
-    ring = cyl_x(7.5, y, z0 + 11.5, 3.0, 11.0) - cyl_x(3.6, y, z0 + 11.5, 2.0, 12.0)
-    ring -= box(2.0, 12.0, y - 1.2, y + 1.2, z0 + 14.0, z0 + 20.0)
+    # the loop stands CLIP_SINK into the base: resting on it, it met it along a line only, two bodies in the print
+    # file (REPORT.md, Q9)
+    zr = z0 + 4.0 + 7.5 - CLIP_SINK
+    ring = cyl_x(7.5, y, zr, 3.0, 11.0) - cyl_x(3.6, y, zr, 2.0, 12.0)
+    ring -= box(2.0, 12.0, y - 1.2, y + 1.2, zr + 2.5, zr + 8.5)
     return c + ring
+
+
+CLIP_SINK = 1.0                            # mm of the clip's loop inside its base: they join over 7.5 x 8 mm
 
 
 # ================================================================== registry

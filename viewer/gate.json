@@ -1,0 +1,57 @@
+{
+ "command": "python scripts/check_parts.py",
+ "full": true,
+ "passed": 12,
+ "total": 12,
+ "failed": [],
+ "checks": [
+  {
+   "name": "parts",
+   "ok": true
+  },
+  {
+   "name": "bed",
+   "ok": true
+  },
+  {
+   "name": "overhang",
+   "ok": true
+  },
+  {
+   "name": "air",
+   "ok": true
+  },
+  {
+   "name": "clash",
+   "ok": true
+  },
+  {
+   "name": "travel",
+   "ok": true
+  },
+  {
+   "name": "pendulum",
+   "ok": true
+  },
+  {
+   "name": "belt",
+   "ok": true
+  },
+  {
+   "name": "bolts",
+   "ok": true
+  },
+  {
+   "name": "sim",
+   "ok": true
+  },
+  {
+   "name": "firmware",
+   "ok": true
+  },
+  {
+   "name": "files",
+   "ok": true
+  }
+ ]
+}

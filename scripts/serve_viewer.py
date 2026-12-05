@@ -46,7 +46,7 @@ except ImportError:
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 OUT = os.path.join(ROOT, "renders")
 GET_OK = re.compile(
-    r"/viewer(/(index\.html|style\.css|app\.js|manifest\.json|pcb_guide\.html)?)?"
+    r"/viewer(/(index\.html|style\.css|app\.js|manifest\.json|gate\.json|pcb_guide\.html|kit/kit\.(css|js))?)?"
     r"|/viewer/vendor/(three\.module\.js|LICENSE|addons/(OrbitControls|STLLoader)\.js)"
     r"|/parts/(assembly|vitamins|as_built|print_ready)/[A-Za-z0-9_\-]+\.stl"
     r"|/pcb/[A-Za-z0-9_\-]+\.(stl|png|json|3mf)"

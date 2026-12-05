@@ -232,6 +232,45 @@ SEGMENTS = [
 ]
 
 
+# ------------------------------------------------------------------ copper against current
+# Premortem 2026-12-04 (pcb/README.md, section 6; REPORT.md, Q17): the tape's copper against each net's current.
+TAPE_CU = 0.035     # mm of copper in the tape (1 oz/ft2: 0.03-0.06 by the roll; to confirm on the roll)
+TAPE_W = {"uncut 6.35 mm": 6.35, "1/2-slit 3.17 mm": 3.17, "1/4-slit 1.58 mm": 1.58}
+# A, the most a net carries: the supply and its return, and a motor phase at twice the 1.0 A peak the design sets
+# (a trimpot left high); every other net is a signal (under 50 mA)
+NET_AMPS = {"VMOT": 2.0, "GND": 2.0, "2B": 2.0, "2A": 2.0, "1A": 2.0, "1B": 2.0}
+SIGNAL_AMPS = 0.05
+CU_MARGIN = 2.0     # times the IPC-2221 width: PETG softens near 70 C and carries heat away worse than FR-4
+RHO_CU = 1.72e-8    # ohm m
+
+
+def ipc2221_width(amps, rise=10.0, cu=TAPE_CU):
+    """Width (mm) of an outer-layer track `cu` mm thick that carries `amps` with `rise` C of warming:
+    IPC-2221, I = 0.048 dT^0.44 A^0.725, A in square mils."""
+    area = (amps / (0.048 * rise ** 0.44)) ** (1.0 / 0.725)
+    return area / (cu / 0.0254) * 0.0254
+
+
+def copper_check():
+    """Every strip at least CU_MARGIN times as wide as IPC-2221 asks for its net's current; returns the
+    narrowest margin and the most a strip dissipates (name, value)."""
+    worst, hottest = (1e9, ""), (0.0, "")
+    for s_ in STRIPS:
+        amps = NET_AMPS.get(s_["net"], SIGNAL_AMPS)
+        w = TAPE_W[s_["cut_type"]]
+        need = ipc2221_width(amps)
+        length = sum(math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(s_["pts"], s_["pts"][1:]))
+        watts = amps ** 2 * RHO_CU * (length / 1000.0) / (w / 1000.0 * TAPE_CU / 1000.0)
+        if w < CU_MARGIN * need:
+            raise RuntimeError(f"DRC copper fail: {s_['id']} ({s_['net']}, {amps:g} A) is {w:g} mm wide, "
+                               f"needs {CU_MARGIN:g} x {need:.2f} mm")
+        if w / need < worst[0]:
+            worst = (w / need, f"{s_['id']} {s_['net']}")
+        if watts > hottest[0]:
+            hottest = (watts, f"{s_['id']} {s_['net']}")
+    return worst, hottest
+
+
 # ------------------------------------------------------------------ geometric DRC
 def _pt_seg_dist(px, py, ax, ay, bx, by):
     vx, vy = bx - ax, by - ay
@@ -313,9 +352,12 @@ def run_drc():
     if abs(MOUNT_HOLES[0][1] - MOUNT_HOLES[1][1]) != 80.0:
         raise RuntimeError("DRC tray row spacing mismatch")
 
+    cu_worst, cu_hot = copper_check()
     print(f"[PASS] DRC: {len(PINS)} holes, {len(STRIPS)} strips ({len(SEGMENTS)} segments); "
           f"min wall {min_wall[0]:.2f} mm ({min_wall[1]}), unrouted {min_unrouted[0]:.2f} mm, "
-          f"M3 {min_mnt[0]:.2f} mm, zip-tie {min_zip[0]:.2f} mm ({min_zip[1]}), tray-aligned")
+          f"M3 {min_mnt[0]:.2f} mm, zip-tie {min_zip[0]:.2f} mm ({min_zip[1]}), tray-aligned; "
+          f"copper {TAPE_CU * 1000:.0f} um: every strip {cu_worst[0]:.1f} x the IPC-2221 width or more ({cu_worst[1]}), "
+          f"at most {cu_hot[0] * 1000:.0f} mW in a strip ({cu_hot[1]})")
 
 
 # ------------------------------------------------------------------ cut list export

@@ -2184,12 +2184,12 @@
   },
   {
    "name": "kp08_bolt_fl",
-   "size": "M5",
+   "size": "M4",
    "length": 16.0,
    "p0": [
     -21.0,
     -89.5,
-    375.5
+    375.0
    ],
    "u": [
     0.0,
@@ -2198,20 +2198,20 @@
    ],
    "group": "cart",
    "part": "pivot_bridge",
-   "stack": 11.5,
+   "stack": 11.0,
    "nut": true,
    "tnut": false,
-   "into": null,
-   "note": "M5 x 16, nut in the bridge's pocket"
+   "into": "KP08",
+   "note": "M4 x 16, nut in the bridge's pocket (the KP08's feet take M4)"
   },
   {
    "name": "kp08_bolt_fr",
-   "size": "M5",
+   "size": "M4",
    "length": 16.0,
    "p0": [
     21.0,
     -89.5,
-    375.5
+    375.0
    ],
    "u": [
     0.0,
@@ -2220,20 +2220,20 @@
    ],
    "group": "cart",
    "part": "pivot_bridge",
-   "stack": 11.5,
+   "stack": 11.0,
    "nut": true,
    "tnut": false,
-   "into": null,
-   "note": "M5 x 16, nut in the bridge's pocket"
+   "into": "KP08",
+   "note": "M4 x 16, nut in the bridge's pocket (the KP08's feet take M4)"
   },
   {
    "name": "kp08_bolt_rl",
-   "size": "M5",
+   "size": "M4",
    "length": 16.0,
    "p0": [
     -21.0,
     -19.5,
-    375.5
+    375.0
    ],
    "u": [
     0.0,
@@ -2242,20 +2242,20 @@
    ],
    "group": "cart",
    "part": "pivot_bridge",
-   "stack": 11.5,
+   "stack": 11.0,
    "nut": true,
    "tnut": false,
-   "into": null,
-   "note": "M5 x 16, nut in the bridge's pocket"
+   "into": "KP08",
+   "note": "M4 x 16, nut in the bridge's pocket (the KP08's feet take M4)"
   },
   {
    "name": "kp08_bolt_rr",
-   "size": "M5",
+   "size": "M4",
    "length": 16.0,
    "p0": [
     21.0,
     -19.5,
-    375.5
+    375.0
    ],
    "u": [
     0.0,
@@ -2264,11 +2264,11 @@
    ],
    "group": "cart",
    "part": "pivot_bridge",
-   "stack": 11.5,
+   "stack": 11.0,
    "nut": true,
    "tnut": false,
-   "into": null,
-   "note": "M5 x 16, nut in the bridge's pocket"
+   "into": "KP08",
+   "note": "M4 x 16, nut in the bridge's pocket (the KP08's feet take M4)"
   },
   {
    "name": "jaw_screw_lf",
@@ -2364,7 +2364,7 @@
    "length": 8.0,
    "p0": [
     -325.5,
-    16.7,
+    16.3,
     226.5
    ],
    "u": [
@@ -2374,11 +2374,11 @@
    ],
    "group": "frame",
    "part": "motor_mount",
-   "stack": 3.8,
+   "stack": 4.2,
    "nut": false,
    "tnut": false,
    "into": "NEMA 17",
-   "note": "M3 x 8 (the motor's own screws), heads sunk under the pulley's flange"
+   "note": "M3 x 8 (the motor's own screws), heads sunk in the plate, under the pulley's flange"
   },
   {
    "name": "motor_screw_lt",
@@ -2386,7 +2386,7 @@
    "length": 8.0,
    "p0": [
     -325.5,
-    16.7,
+    16.3,
     257.5
    ],
    "u": [
@@ -2396,11 +2396,11 @@
    ],
    "group": "frame",
    "part": "motor_mount",
-   "stack": 3.8,
+   "stack": 4.2,
    "nut": false,
    "tnut": false,
    "into": "NEMA 17",
-   "note": "M3 x 8 (the motor's own screws), heads sunk under the pulley's flange"
+   "note": "M3 x 8 (the motor's own screws), heads sunk in the plate, under the pulley's flange"
   },
   {
    "name": "motor_screw_rb",
@@ -2408,7 +2408,7 @@
    "length": 8.0,
    "p0": [
     -294.5,
-    16.7,
+    16.3,
     226.5
    ],
    "u": [
@@ -2418,11 +2418,11 @@
    ],
    "group": "frame",
    "part": "motor_mount",
-   "stack": 3.8,
+   "stack": 4.2,
    "nut": false,
    "tnut": false,
    "into": "NEMA 17",
-   "note": "M3 x 8 (the motor's own screws), heads sunk under the pulley's flange"
+   "note": "M3 x 8 (the motor's own screws), heads sunk in the plate, under the pulley's flange"
   },
   {
    "name": "motor_screw_rt",
@@ -2430,7 +2430,7 @@
    "length": 8.0,
    "p0": [
     -294.5,
-    16.7,
+    16.3,
     257.5
    ],
    "u": [
@@ -2440,11 +2440,11 @@
    ],
    "group": "frame",
    "part": "motor_mount",
-   "stack": 3.8,
+   "stack": 4.2,
    "nut": false,
    "tnut": false,
    "into": "NEMA 17",
-   "note": "M3 x 8 (the motor's own screws), heads sunk under the pulley's flange"
+   "note": "M3 x 8 (the motor's own screws), heads sunk in the plate, under the pulley's flange"
   },
   {
    "name": "motor_saddle_in_1",
@@ -2584,7 +2584,7 @@
    "length": 12.0,
    "p0": [
     -297.0,
-    0.0,
+    5.5,
     242.0
    ],
    "u": [
@@ -2594,11 +2594,11 @@
    ],
    "group": "motor_pulley",
    "part": "motor_pulley",
-   "stack": 1.8000000000000007,
+   "stack": 3.9000000000000004,
    "nut": true,
    "tnut": false,
-   "into": null,
-   "note": "M3 x 12 set screw, head sunk below the teeth, captive nut"
+   "into": "shaft",
+   "note": "M3 x 12 set screw onto the shaft's flat, head sunk below the teeth, captive nut"
   },
   {
    "name": "idler_axle",
@@ -2980,7 +2980,7 @@
    "length": 10.0,
    "p0": [
     -50.0,
-    98.7,
+    101.5,
     12.75
    ],
    "u": [
@@ -2990,11 +2990,11 @@
    ],
    "group": "frame",
    "part": "electronics_tray",
-   "stack": 2.0,
+   "stack": 4.8,
    "nut": false,
    "tnut": true,
    "into": null,
-   "note": "M5 x 10 into a T-nut in the long member"
+   "note": "M5 x 10 into a T-nut in the long member, head on the wall's face"
   },
   {
    "name": "tray_bolt_r",
@@ -3002,7 +3002,7 @@
    "length": 10.0,
    "p0": [
     50.0,
-    98.7,
+    101.5,
     12.75
    ],
    "u": [
@@ -3012,11 +3012,11 @@
    ],
    "group": "frame",
    "part": "electronics_tray",
-   "stack": 2.0,
+   "stack": 4.8,
    "nut": false,
    "tnut": true,
    "into": null,
-   "note": "M5 x 10 into a T-nut in the long member"
+   "note": "M5 x 10 into a T-nut in the long member, head on the wall's face"
   },
   {
    "name": "clip_bolt_1",
@@ -3092,13 +3092,13 @@
   "M3 x 20": 4,
   "M3 x 30": 2,
   "M3 x 8": 7,
-  "M4 nut": 1,
+  "M4 nut": 5,
   "M4 x 10": 16,
+  "M4 x 16": 4,
   "M4 x 50": 1,
-  "M5 nut": 8,
+  "M5 nut": 4,
   "M5 x 10": 11,
   "M5 x 12": 1,
-  "M5 x 16": 4,
   "M5 x 20": 4,
   "T-nut M5": 12
  },

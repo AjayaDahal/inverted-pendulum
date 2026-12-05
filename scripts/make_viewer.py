@@ -11,6 +11,8 @@ import os
 import numpy as np
 
 import geom as G
+import hardware as H
+import params as P
 import plates as PT
 import slice_all as SA
 from make_print_ready import PARTS
@@ -80,8 +82,10 @@ def render():
     v0 = [dict(v, url="../parts/" + v["file"]) for v in A["v0"]]
     for v in v0:
         v.pop("file")
+    # The fitted sensor (params.SENSOR) and its screws, which assembly.json leaves out: the viewer shows them with
+    # its sensor switch and starts on the sensor that is on the machine.
     out = dict(version="v1", title="Inverted pendulum on a belt-driven cart", items=items, bolts=A["bolts"],
-               hardware=A["hardware"], v0=v0, findings=A["findings"], layout=A["layout"], plates=plates, bed=PT.BED,
+               sensor=P.SENSOR, option_bolts=H.option_bolts(), hardware=A["hardware"], v0=v0, findings=A["findings"], layout=A["layout"], plates=plates, bed=PT.BED,
                sim=dict(trajectory=sim["trajectory"], swing_up_s=sim["swing_up_s"], x_max_m=sim["x_max_m"],
                         x_max_robust_m=sim["robust"]["x_max_m"], a_max=sim["limits"]["a_max"],
                         lqr_K=sim["lqr_K"], masses={k: v for k, v in sim["masses"].items() if not isinstance(v, dict)}))

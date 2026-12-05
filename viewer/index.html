@@ -3,8 +3,9 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Inverted Pendulum v1.1 · Mach-X Engineering Viewer</title>
+    <title>Inverted Pendulum v1.1 · Engineering Viewer</title>
     <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="kit/kit.css" />
     <link rel="stylesheet" href="style.css" />
     <script type="importmap">
       { "imports": { "three": "./vendor/three.module.js", "three/addons/": "./vendor/addons/" } }
@@ -13,10 +14,10 @@
   <body>
     <header>
       <div class="wordmark"><i></i>INVERTED<span>–</span>PENDULUM <b>v1.1</b></div>
-      <div class="titlebar" id="hdr-summary">686 × 193 × 319 mm · 20T HTD 8M · 12/12 Gate PASS · Copper-Tape PETG PCB</div>
+      <div class="titlebar" id="hdr-summary">686 × 193 × 319 mm · 20T HTD 8M · Copper-Tape PETG PCB</div>
       <div class="hdr-actions">
         <button id="quick-twin" class="hdr-btn" title="Open live Arduino serial Digital Twin">Twin: OFF</button>
-        <button id="quick-labels" class="hdr-btn" title="Toggle 3-D part callout labels">Labels: OFF</button>
+        <button id="quick-labels" class="hdr-btn active" title="Toggle 3-D part callout labels">Labels: ON</button>
         <a href="../3mf/to_print_kobra_s1.3mf" download>Download 3MF</a>
       </div>
     </header>
@@ -77,7 +78,7 @@
       <aside>
         <div class="aside-head">
           <div>
-            <small>PENDULUM v1.1 / GATE 12/12 VERIFIED</small>
+            <small>PENDULUM v1.1 / BELT-DRIVEN CART-POLE</small>
             <h2>Engineering Inspector</h2>
           </div>
           <button id="collapse" aria-expanded="true">Hide</button>
@@ -88,6 +89,8 @@
           <section id="model">
             <h3>Camera view</h3>
             <div class="buttons" id="views"></div>
+            <h3>Color mode</h3>
+            <div class="buttons" id="colors"></div>
             <h3>Motion &amp; simulation</h3>
             <label class="range">
               Cart position <output id="xv">0 mm</output>
@@ -101,38 +104,45 @@
               <button id="play">▶ Simulated swing-up</button>
               <button id="hang">Hang down (180°)</button>
             </div>
-            <h3>Burst, cut &amp; visibility</h3>
+            <h3>Look inside &amp; overlays</h3>
             <label class="range">
-              Explode / burst <output id="explode-val">0%</output>
+              Explode <output id="amount">0%</output>
               <input type="range" id="explode" min="0" max="100" value="0" />
             </label>
+            <label class="range">
+              Section cut
+              <select id="section-sel">
+                <option value="none">No cut</option>
+                <option value="belt">Belt plane (y = 0)</option>
+                <option value="rail">Across the rails at mid-travel (x = 0)</option>
+              </select>
+            </label>
             <div class="switches">
-              <label><input type="checkbox" id="labels" /> Part callouts</label>
-              <label><input type="checkbox" id="xray" /> X-ray frame</label>
-              <label><input type="checkbox" id="section" /> Belt plane cut</label>
+              <label><input type="checkbox" id="labels" checked /> Part labels</label>
+              <label title="X-ray frame"><input type="checkbox" id="xray" /> X-ray</label>
+              <label><input type="checkbox" id="spin" /> Turntable</label>
+              <label><input type="checkbox" id="show-all-btn" checked /> All parts visible</label>
               <label><input type="checkbox" id="bolts" checked /> Fasteners</label>
-              <label><input type="checkbox" id="opt" /> 600 P/R Encoder</label>
+              <label title="The angle sensor: on = 600 P/R optical encoder (as built), off = AS5600 magnetic sensor"><input type="checkbox" id="opt" /> 600 P/R Encoder</label>
               <label><input type="checkbox" id="v0" /> As built (v0)</label>
             </div>
             <ol id="findings" hidden style="margin:6px 0 0;padding-left:18px;font-size:11.5px;color:var(--muted)"></ol>
-            <button class="reset" id="reset">Reset view &amp; restore parts</button>
+            <button class="reset" id="reset">Reset view</button>
           </section>
 
           <section id="parts" hidden>
-            <h3>Assembly items (<span id="part-count">0</span>)</h3>
+            <h3>Parts (<span id="part-count">0</span>)</h3>
             <input type="search" id="filter" placeholder="Filter by name, pla, petg, belt, kp08..." />
             <div class="filter-pills" id="part-filters"></div>
             <div id="part-list"></div>
-            <div id="detail" class="card">Click any part in the 3-D model or list to inspect specs, mass, bolts, and STL info.</div>
+            <div id="detail" class="card">Click any part in the 3-D model or in the list to inspect it.</div>
           </section>
 
-          <section id="control" hidden>
+          <section id="checks" hidden>
             <h3>Control &amp; Dynamics (200 Hz LQR)</h3>
             <dl id="headline-dl"></dl>
-            <h3>Verification Gate (12 / 12)</h3>
+            <h3>Verification Gate (<span id="gate-count">0 / 0</span>)</h3>
             <div id="gate-summary" class="badges"></div>
-            <h3>Simulated Swing-Up &amp; Renders</h3>
-            <div id="studio-list"></div>
           </section>
 
           <section id="print" hidden>
@@ -164,6 +174,12 @@
             <img class="pcb-thumb" src="../pcb/pcb_solder_side.png" data-title="Solder / Copper-Tape Side (T01–T34 Strips)" alt="PCB solder side" />
             <img class="pcb-thumb" src="../pcb/pcb_component_side.png" data-title="Component Side (Headers, R1/R2, C1, JW1–JW3)" alt="PCB component side" />
             <button class="reset" id="back-3d-pcb">← Return to Assembled 3-D Machine</button>
+          </section>
+
+          <section id="renders" hidden>
+            <h3>Simulated Swing-Up &amp; Renders</h3>
+            <div id="studio-list"></div>
+            <button class="reset" id="back-3d">← Back to 3-D</button>
           </section>
 
           <section id="checklist" hidden>

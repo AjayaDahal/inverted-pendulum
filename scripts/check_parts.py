@@ -1,26 +1,34 @@
 """Verification gate: run before printing anything (and on every push, in CI).
 
 Rebuilds every part from the scripts and checks, with build123d solids and the committed files:
-  parts      every printed part is a valid solid and its committed STLs match the scripts
+  parts      every printed part is a valid solid and its committed STLs match the scripts; every print
+             file is one closed surface (each edge shared by two triangles: no parts joined along a line)
   bed        every print file and plate fits the Kobra S1; every copy is on exactly one plate; a
              part taller than the square root of its first layer's area has a brim
   overhang   every print-ready part, cut into layers, prints without supports
   air        the G-code lays nothing far over air and no wall in mid-air (touching nothing)
-  clash      no two parts overlap at the home pose (shaft and magnet cap at 4 angles too)
+  clash      no two parts overlap at the home pose, with the angle sensor that is on the machine
+             (params.SENSOR) and with the other one (the parts turning with the shaft at 4 angles too)
   travel     the cart sweeps its whole travel without touching the frame, motor, idler or belt
              (the SC8UU blocks meet the bumpers at the stops; the switches trip 4 mm before)
   pendulum   the hub, arm and tip sweep a full turn at every cart position: nothing in the way,
              the tip clears the desk
   belt       pulleys and clamp on one plane and one height; the jaw's seats in phase with the
-             belt's teeth; the lower run clears the jaw; the tension range covers the belt
-  bolts      every screw is long enough to engage its nut or thread and not much longer
+             belt's teeth; the lower run clears the jaw; the tension range covers the belt; the motor
+             pulley's set screw bears on the flat of the motor's shaft, at either end of its length's
+             tolerance
+  bolts      every screw is long enough to engage its nut or thread and not much longer; none stops
+             on the end of a blind thread or on a slot's floor before it clamps; each goes through the
+             hole of the bought part it holds; the fitted sensor's screws too
   sim        from hanging still, the controller swings up, holds and takes a push on every
              robustness run (model error, delay 8-20 ms, pivot friction, upright error, AS5600
              or encoder), inside the soft limits, within the motor's force at speed less friction;
              balanced at the pivot's goal friction, its hunting stays small
-  firmware   firmware/pendulum/config.h is current; controller.h, compiled, gives the simulated
-             controller's commands on replayed runs, and its f test finds the pivot's friction
-             on simulated free swings (needs a C++ compiler: CI has one)
+  firmware   firmware/pendulum/config.h is current and pendulum.ino is set for the sensor on the
+             machine; controller.h, compiled, gives the simulated controller's commands on replayed
+             runs, its f test finds the pivot's friction on simulated free swings, and its kick check
+             passes every simulated kick and catches a cart that does not move (needs a C++ compiler:
+             CI has one)
   files      G-code and 3MF stamps match the current STLs, presets and brims are what the print
              table says, the complete project, the to-print project, tracker, BOM, manifest and
              sim.json are current
@@ -105,7 +113,29 @@ def check_parts(parts):
         b0, b1 = bb(s)
         if abs(vol - s.volume) > 0.005 * s.volume + 5 or np.abs(lo - b0).max() > 0.1 or np.abs(hi - b1).max() > 0.1:
             bad.append(f"{name}: committed STL is stale (volume {vol:.0f} vs {s.volume:.0f} mm3)")
-    report("parts", not bad, "; ".join(bad) or f"{len(parts)} parts valid, committed STLs match the scripts")
+        if len(s.solids()) != 1:
+            bad.append(f"{name}: {len(s.solids())} solids, not one")
+    for name in PRINT:                       # one closed surface each (REPORT.md, Q9, Q10)
+        path = os.path.join(G.PRINT, name + ".stl")
+        if os.path.exists(path):
+            n = open_edges(G.read_stl(path))
+            if n:
+                bad.append(f"{name}: {n} edge(s) of its print file not shared by exactly two triangles: parts of it "
+                           f"meet along a line, or a wall has no thickness")
+    report("parts", not bad, "; ".join(bad) or f"{len(parts)} parts valid, committed STLs match the scripts, every "
+                                               f"print file one closed surface")
+
+
+def open_edges(tris):
+    """Edges of a triangle mesh not shared by exactly two triangles: 0 for one closed surface. Two bodies touching
+    along a line (the cable clip's loop on its base) or a wall thinning to nothing (the switch block's key at its
+    bolt) share an edge among four."""
+    v, idx = np.unique(np.round(tris.reshape(-1, 3), 4), axis=0, return_inverse=True)
+    f = idx.reshape(-1, 3)
+    e = np.sort(np.concatenate([f[:, [0, 1]], f[:, [1, 2]], f[:, [2, 0]]]), axis=1)
+    e = e[e[:, 0] != e[:, 1]]
+    _, count = np.unique(e, axis=0, return_counts=True)
+    return int((count != 2).sum())
 
 
 # ------------------------------------------------------------------ bed
@@ -379,8 +409,19 @@ def check_air():
 
 
 # ------------------------------------------------------------------ clash at home
-def all_solids(parts, vit, x=0.0, theta=0.0):
-    return A.solids_at(x, theta, parts=parts, vit=vit)
+def _sensor_names(sensor):
+    return set(P.SENSOR_PARTS[sensor]) | set(P.SENSOR_VITAMINS[sensor])
+
+
+def all_solids(parts, vit, x=0.0, theta=0.0, sensor=None):
+    """{name: (solid, group)} of the machine with one angle sensor's parts (default: the one on the machine,
+    params.SENSOR) and without the other's; an option part's group is named as its plain one. The gate once
+    left the option parts out of every check, so never looked at the optical encoder the owner fitted
+    (REPORT.md, Q6)."""
+    sensor = sensor or P.SENSOR
+    other = set().union(*(_sensor_names(s) for s in P.SENSOR_PARTS if s != sensor))
+    sol = A.solids_at(x, theta, parts=parts, vit=vit, include_opt=True)
+    return {n: (s, g[:-4] if g.endswith("_opt") else g) for n, (s, g) in sol.items() if n not in other}
 
 
 def check_clash(parts, vit, belt_env):
@@ -402,17 +443,28 @@ def check_clash(parts, vit, belt_env):
             v = overlap(sol[a][0], sol[b][0], boxes[a], boxes[b])
             if not v <= TOL_VOL:
                 clashes.append(f"{a} x {b}: {v:.1f} mm3")
-    # the parts that turn with the shaft, at four angles, against the cart
-    cart = {n: s for n, (s, g) in sol.items() if g in ("cart",)}
-    for th in (90.0, 180.0, 270.0):
-        rot = all_solids(parts, vit, 0.0, th)
-        for pn in ("pivot_shaft", "magnet", "magnet_cap", "pendulum_hub"):
-            for cn, cs in cart.items():
-                v = overlap(rot[pn][0], cs)
+    # the parts that turn with the shaft, at four angles, against the cart: with the sensor on the machine, then
+    # the other sensor's own parts against everything they meet
+    for sensor in [P.SENSOR] + [s for s in P.SENSOR_PARTS if s != P.SENSOR]:
+        own = _sensor_names(sensor)
+        for th in (0.0, 90.0, 180.0, 270.0):
+            rot = all_solids(parts, vit, 0.0, th, sensor)
+            turning = [n for n, (_, g) in rot.items() if g == "pendulum" and (n in own or n in ("pivot_shaft", "pendulum_hub"))]
+            cart = {n: s for n, (s, g) in rot.items() if g == "cart"}
+            if sensor != P.SENSOR:           # only what this sensor adds
+                pairs_ = [(a, b) for a in sorted(own & set(rot)) for b in sorted(rot) if b != a and (b not in own or a < b)]
+            elif th:
+                pairs_ = [(a, b) for a in turning for b in cart]
+            else:
+                continue                     # the home pose with the fitted sensor is checked above
+            for a, b in pairs_:
+                v = overlap(rot[a][0], rot[b][0])
                 if not v <= TOL_VOL:
-                    clashes.append(f"{pn} at {th:.0f} deg x {cn}: {v:.1f} mm3")
-    report("clash", not clashes, "; ".join(clashes) or f"{len(names)} solids, {pairs} close pairs, no overlap "
-                                                      f"(> {TOL_VOL:g} mm3) at home; shaft parts clear at 4 angles")
+                    clashes.append(f"{a} at {th:.0f} deg x {b} ({sensor}): {v:.1f} mm3")
+    report("clash", not clashes, "; ".join(clashes) or
+           f"{len(names)} solids with the {P.SENSOR} fitted, {pairs} close pairs, no overlap (> {TOL_VOL:g} mm3) at home; "
+           f"shaft parts clear at 4 angles; the other sensor's parts ("
+           f"{', '.join(s for s in P.SENSOR_PARTS if s != P.SENSOR)}) clear too")
 
 
 # ------------------------------------------------------------------ travel
@@ -521,39 +573,98 @@ def check_belt(parts):
     flange_room = (P.TOOTH_W - P.BELT["width"]) / 2
     if flange_room < 0.5:
         bad.append("belt rubs the flanges")
+    bad += set_screw_faults()
+    m = P.NEMA17
+    proud = P.HEAD["M3"][1] - S.CB_MOTOR
+    if (P.MOTOR_PLATE_Y[0] - P.PULLEY_W / 2) - max(proud, 0.0) < HEAD_ROOM:
+        bad.append(f"the motor's screw heads stand {proud:.1f} mm proud of its plate, under {HEAD_ROOM:g} mm from the "
+                   f"pulley's flange")
     report("belt", not bad, "; ".join(bad) or
            f"both pulleys on y = {P.Y_BELT:g} with axes along y, upper runs level at z {P.Z_RUN_LAND:.2f} = jaw lands; "
            f"lower run {gap:.0f} mm under the jaw; {flange_room:g} mm each side of the belt to the flanges; "
            f"tension range fits a closed loop of {P.BELT_LOOP_RANGE[0]:.0f}-{P.BELT_LOOP_RANGE[1]:.0f} mm; "
+           f"the motor's {m['shaft_len']:g} +-{m['shaft_tol']:g} mm shaft goes {S.shaft_in_pulley(-m['shaft_tol']):.0f}-"
+           f"{S.shaft_in_pulley(m['shaft_tol']):.0f} mm into its pulley, the set screw on its flat "
+           f"{S.shaft_in_pulley(-m['shaft_tol']) - S.set_screw_z():.1f} mm or more from its tip; "
            + "; ".join(info))
+
+
+HEAD_ROOM = 0.7          # mm between the motor's screw heads and the pulley's back flange, at least
+SET_SCREW_MARGIN = 2.5   # mm from the set screw's axis to the shaft's tip (its own radius and 1 mm), at least
+SHAFT_IN_MIN = 10.0      # mm of the motor's shaft in the pulley's D bore, at least (two diameters)
+
+
+def set_screw_faults():
+    """The motor pulley on the motor's shaft (the sheet's length and tolerance: params.NEMA17): enough of the shaft
+    in the D bore, the bore on the shaft's flat only, and the set screw on that flat with its whole end, long
+    enough to reach it before its head seats and short enough to stay below the belt. The gate held none of this:
+    with the shaft taken as 24 mm the screw sat 3.5 mm from its tip, on the real 20 mm one on the tip itself
+    (REPORT.md, Q1)."""
+    m, bad = P.NEMA17, []
+    zc, r = S.set_screw_z(), P.D_M3 / 2 - 0.2
+    lo, hi = S.shaft_in_pulley(-m["shaft_tol"]), S.shaft_in_pulley(m["shaft_tol"])
+    if lo < SHAFT_IN_MIN:
+        bad.append(f"the motor's shortest shaft ({m['shaft_len'] - m['shaft_tol']:g} mm) goes only {lo:.1f} mm into its pulley")
+    if zc > lo - SET_SCREW_MARGIN:
+        bad.append(f"the pulley's set screw sits {lo - zc:.1f} mm from the tip of the motor's shortest shaft "
+                   f"({m['shaft_len'] - m['shaft_tol']:g} mm): it must bear on the flat with its whole end, "
+                   f"{SET_SCREW_MARGIN:g} mm or more from the tip")
+    if zc - r < hi - m["flat_len"] or hi - m["flat_len"] > 0.5:
+        bad.append(f"the shaft's flat ({m['flat_len']:g} mm from the tip) ends {hi - m['flat_len']:.1f} mm inside the "
+                   f"pulley on the longest shaft: the D bore or the set screw meets the round")
+    if zc - (P.HEAD["M3"][0] / 2 + 0.3) < P.FLANGE_T + 1.0 or zc + P.HEAD["M3"][0] / 2 + 0.3 > P.FLANGE_T + P.TOOTH_W - 1.0:
+        bad.append("the set screw's head pocket leaves under 1 mm of the pulley's rim beside a flange")
+    b = next(b for b in H.bolts() if b["name"] == "set_screw")
+    to_flat = S.SET_SCREW_SEAT - (m["shaft"] / 2 - m["flat"])
+    if not to_flat + 0.3 <= b["length"] <= (P.R_TIP - P.GROOVE_DEPTH) - (m["shaft"] / 2 - m["flat"]) - P.HEAD["M3"][1]:
+        bad.append(f"set screw M3 x {b['length']:g}: its head seats {to_flat:.1f} mm from the flat; shorter, it does not "
+                   f"reach the shaft, and much longer, its head stands in the belt's teeth")
+    return bad
 
 
 # ------------------------------------------------------------------ bolts
 ENGAGE_MIN = {"M3": 3.0, "M4": 4.0, "M5": 4.0}
 
 
+# Holes of the bought parts a screw must go through, mm (params: each from its maker's table)
+THROUGH = {"KP08": P.KP08["hole"]}
+
+
 def check_bolts():
     bad = []
     bl = H.bolts()
-    blind = {"SC8UU": P.SC8UU["thread"], "NEMA 17": H.HOLE_M3_FLAT}   # thread depths of the owner's parts
-    for b in bl:
+    opt = H.option_bolts()
+    blind = {"SC8UU": P.SC8UU["thread"], "NEMA 17": P.NEMA17["thread"]}   # thread depths of the owner's parts
+    # The motor's is its sheet's figure: a screw at the long end of its tolerance (ISO 4762: +0.3 on an M3 x 8) must
+    # still stop short of it. The SC8UU's is a depth known to hold, short of the thread's end (REPORT.md, R15, Q4)
+    spare = {"NEMA 17": S.MOTOR_SCREW_SPARE}
+    for b in bl + opt:
         nut_t = P.NUT[b["size"]][1]
+        reach = b["length"] - b["stack"]
         if b["nut"]:
             need, slack = b["stack"] + nut_t, 6.0 + nut_t
         elif b["tnut"]:
-            need, slack = b["stack"] + 2.5, 6.0
+            # the screw must take most of the T-nut's thread under the slot's lip and stop short of its floor
+            need, slack = b["stack"] + P.SLOT_LIP + 0.6 * P.TNUT_T, P.SLOT_DEPTH - P.SLOT_LIP - 0.6 * P.TNUT_T
         else:
             need, slack = b["stack"] + ENGAGE_MIN[b["size"]], 10.0
         if b["length"] < need - 0.3:
             bad.append(f"{b['name']} {b['size']}x{b['length']:.0f} short: needs {need:.1f}")
-        elif b["into"] in blind and b["length"] - b["stack"] > blind[b["into"]] + 0.2:
-            bad.append(f"{b['name']} {b['size']}x{b['length']:.0f} bottoms out: {b['length'] - b['stack']:.1f} mm into "
-                       f"the {b['into']}'s {blind[b['into']]:g} mm thread, so its head never clamps")
-        elif b["length"] > need + slack:
+        elif b["into"] in blind and reach > blind[b["into"]] - spare.get(b["into"], 0.0) + 0.05:
+            bad.append(f"{b['name']} {b['size']}x{b['length']:.0f} bottoms out: {reach:.1f} mm into "
+                       f"the {b['into']}'s {blind[b['into']]:g} mm thread (to stop {spare.get(b['into'], 0.0):g} mm "
+                       f"short of its end), so its head may never clamp")
+        elif b["tnut"] and reach > P.SLOT_DEPTH + 0.05:
+            bad.append(f"{b['name']} {b['size']}x{b['length']:.0f} bottoms out: {reach:.1f} mm into a slot "
+                       f"{P.SLOT_DEPTH:g} mm deep, so its head never clamps")
+        elif b["length"] > need + slack + 0.05:
             bad.append(f"{b['name']} {b['size']}x{b['length']:.0f} long for a {b['stack']:.1f} mm stack")
-    report("bolts", not bad, "; ".join(bad) or f"{len(bl)} fasteners: every one engages, none bottoms out in a blind "
-                                               f"thread or sticks far out "
-                                               f"({', '.join(f'{v} x {k}' for k, v in H.counts(bl).items())})")
+        if b["into"] in THROUGH and float(b["size"][1:]) + 0.3 > THROUGH[b["into"]]:
+            bad.append(f"{b['name']}: an {b['size']} does not go through the {b['into']}'s {THROUGH[b['into']]:g} mm hole")
+    report("bolts", not bad, "; ".join(bad) or
+           f"{len(bl)} fasteners and the {P.SENSOR}'s {len(opt)}: every one engages, none bottoms out in a blind "
+           f"thread or on a slot's floor or sticks far out, each passes the hole of the part it holds "
+           f"({', '.join(f'{v} x {k}' for k, v in H.counts(bl).items())})")
 
 
 # ------------------------------------------------------------------ sim
@@ -612,10 +723,14 @@ def check_firmware():
     bad = []
     if MF.render() != MF.current():
         bad.append("firmware/pendulum/config.h is stale: run make_firmware.py")
+    use = MF.sensor_define()
+    if use != int(P.SENSOR == "encoder"):
+        bad.append(f"pendulum.ino has USE_ENCODER {use}, the machine's sensor (params.SENSOR) is the {P.SENSOR}: "
+                   f"the model's masses and the print list follow params, the firmware its own define")
     status, detail = MF.controller_test()
     if status == "fail":
         bad.append("controller.h: " + detail)
-    report("firmware", not bad, "; ".join(bad) or "config.h current; " + detail)
+    report("firmware", not bad, "; ".join(bad) or f"config.h current, pendulum.ino set for the {P.SENSOR}; " + detail)
 
 
 # ------------------------------------------------------------------ files
@@ -702,6 +817,17 @@ def check_files(no_gcode):
            + "tracker.md, BOM.md and viewer/manifest.json current")
 
 
+def write_report(failed, no_gcode):
+    """viewer/gate.json: the result of this run, which the viewer shows as the gate's pills and count (the page
+    used to list twelve 'PASS' pills that no run had written)."""
+    out = dict(command="python scripts/check_parts.py" + (" --no-gcode" if no_gcode else ""), full=not no_gcode,
+               passed=len(RESULTS) - len(failed), total=len(RESULTS), failed=failed,
+               checks=[dict(name=n, ok=bool(ok)) for n, ok, _ in RESULTS])
+    with open(os.path.join(G.ROOT, "viewer", "gate.json"), "w", encoding="utf-8", newline="\n") as f:
+        json.dump(out, f, indent=1, ensure_ascii=False)
+        f.write("\n")
+
+
 def main():
     t0 = time.time()
     no_gcode = "--no-gcode" in sys.argv
@@ -722,6 +848,7 @@ def main():
     check_firmware()
     check_files(no_gcode)
     failed = [n for n, ok, _ in RESULTS if not ok]
+    write_report(failed, no_gcode)
     print(f"\n{len(RESULTS) - len(failed)}/{len(RESULTS)} checks pass ({time.time() - t0:.0f} s)"
           + (f"; FAILED: {', '.join(failed)}" if failed else ""))
     sys.exit(1 if failed else 0)

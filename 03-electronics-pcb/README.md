@@ -6,3 +6,5 @@
 - **Limit switch:** Stationary `-x` origin switch (`20.25 × 19.83 mm` PCB, `14.37 mm` hole pitch; `switch_mount` on `top_bar_m`, `SINGLE_SWITCH 1`) + step-counter `+x` soft limit (`CFG_X_SOFT = ±228.25 mm`)
 
 All PCB CAD (`pendulum_pcb.stl`), 2-stage zero-drift slitting jig (`tape_slit_base.stl`, `tape_slit_guide.stl`), burnisher, DRC (`82` holes, `34` strips), cut list (`pcb/cut_list.json`), diagrams, and Kobra S1 / Kobra X PETG plates live in [`pcb/`](../pcb/README.md).
+
+Premortem of the board as built (`PCB-8`–`PCB-16`, 2026-12-04): [`pcb/README.md`, section 6](../pcb/README.md#6-premortem-of-the-board-itself-2026-12-04-pcb-8pcb-16). Its copper is ample (the DRC now checks each strip against its net's current); what fails is a header held by solder on foil alone, so glue the headers, lay wire along the motor and supply strips, and run a `TMC2209` in SpreadCycle from the start ([REPORT.md](../REPORT.md), `Q12`, `Q17`).

@@ -182,3 +182,38 @@ struct PivotTest {
     return true;
   }
 };
+
+// The kick check (pendulum.ino, while it runs): the pendulum is the cart's accelerometer. A kick from
+// rest (CTL_KICK_A for CTL_KICK_N periods each way) leaves a hanging pendulum swinging
+// CFG_KICK_SWING wide on a free pivot, and two thirds of that on the stiffest pivot the swing-up is
+// checked for. If, CFG_KICK_WAIT_N periods after a kick began, the pendulum has moved less than
+// CFG_KICK_MIN of it, the cart did not go as commanded. A stepper has no feedback: on the machine
+// the controller went on kicking a drive that had died (REPORT.md, P18, Q13). Checked on simulated
+// kicks by firmware/test/controller_test.cpp.
+struct KickCheck {
+  int n;  // periods since the kick began, -1: not watching
+  float a0, dev;
+
+  void reset() {
+    n = -1;
+    a0 = 0.0f;
+    dev = 0.0f;
+  }
+
+  // kicking: the controller is in a kick; a: angle from hanging (rad). Returns true when the swing a
+  // kick left is too small.
+  bool feed(bool kicking, float a) {
+    if (n < 0) {
+      if (!kicking) return false;
+      n = 0;
+      a0 = a;
+      dev = 0.0f;
+      return false;
+    }
+    float d = fabsf(a - a0);
+    if (d > dev) dev = d;
+    if (++n < CFG_KICK_WAIT_N) return false;
+    n = -1;
+    return dev < CFG_KICK_MIN * CFG_KICK_SWING;
+  }
+};

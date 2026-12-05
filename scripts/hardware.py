@@ -6,8 +6,6 @@ import numpy as np
 import params as P
 import structure as S
 
-HOLE_M3_FLAT = 4.5      # thread depth in a NEMA 17
-
 
 def _b(name, size, length, p0, u, group, part, stack, nut=False, tnut=False, into=None, note=""):
     """stack: material between the head and the nut / the start of the thread it screws into."""
@@ -42,9 +40,10 @@ def bolts():
                       P.PLATE_T - S.CB3 + P.CLAMP["flange"][2], nut=True, note="M3 x 16, nut under the clamp's flange"))
     for y in (P.Y_KP_F, P.Y_KP_R):
         for sx in (-1, 1):
-            out.append(_b(f"kp08_bolt_{'fr'[y == P.Y_KP_R]}{'lr'[sx > 0]}", "M5", 16,
+            out.append(_b(f"kp08_bolt_{'fr'[y == P.Y_KP_R]}{'lr'[sx > 0]}", S.KP_BOLT, 16,
                           (sx * P.KP08["j"] / 2, y, P.Z_BRIDGE1 + P.KP08["base_t"]), (0, 0, -1), "cart", "pivot_bridge",
-                          P.KP08["base_t"] + P.BRIDGE_T - 6.0, nut=True, note="M5 x 16, nut in the bridge's pocket"))
+                          P.KP08["base_t"] + P.BRIDGE_T - S.KP_NUT_POCKET, nut=True, into="KP08",
+                          note=f"{S.KP_BOLT} x 16, nut in the bridge's pocket (the KP08's feet take {S.KP_BOLT})"))
     _, z_side, z_jaw0 = S._clamp_levels()
     for sx in (-1, 1):
         for sy in (-1, 1):
@@ -53,10 +52,12 @@ def bolts():
                           S._jaw_nut_z() - z_jaw0, nut=True, note="M3 x 12, nut in the clamp's side slot"))
     for sx in (-1, 1):
         for sz in (-1, 1):
-            out.append(_b(f"motor_screw_{'lr'[sx > 0]}{'bt'[sz > 0]}", "M3", 8,
-                          (P.X_MOTOR + sx * P.NEMA17["hole"] / 2, P.MOTOR_PLATE_Y[0] + S.CB3, P.Z_PULLEY + sz * P.NEMA17["hole"] / 2),
-                          (0, 1, 0), "frame", "motor_mount", P.MOTOR_PLATE_Y[1] - P.MOTOR_PLATE_Y[0] - S.CB3, into="NEMA 17",
-                          note="M3 x 8 (the motor's own screws), heads sunk under the pulley's flange"))
+            out.append(_b(f"motor_screw_{'lr'[sx > 0]}{'bt'[sz > 0]}", "M3", S.MOTOR_SCREW,
+                          (P.X_MOTOR + sx * P.NEMA17["hole"] / 2, P.MOTOR_PLATE_Y[0] + S.CB_MOTOR,
+                           P.Z_PULLEY + sz * P.NEMA17["hole"] / 2),
+                          (0, 1, 0), "frame", "motor_mount", P.MOTOR_PLATE_Y[1] - P.MOTOR_PLATE_Y[0] - S.CB_MOTOR,
+                          into="NEMA 17",
+                          note="M3 x 8 (the motor's own screws), heads sunk in the plate, under the pulley's flange"))
     t = P.SADDLE_T
     for end, sgn, bolts in (("motor", -1, S.MOTOR_BOLTS), ("idler", 1, S.IDLER_BOLTS)):
         for face, xf, d in (("in", P.X_BAR_IN - P.SADDLE_FIT, -1), ("out", P.X_BAR_OUT + P.SADDLE_FIT, 1)):
@@ -65,9 +66,10 @@ def bolts():
                 out.append(_b(f"{end}_saddle_{face}_{j + 1}", "M5", 10, (xa - sgn * d * 3.0, y, z), (-sgn * d, 0, 0), "frame",
                               f"{end}_mount", t - 3.0 + P.SADDLE_FIT, tnut=True,
                               note="M5 x 10 into a T-nut in the top end bar's slot"))
-    zc = P.FLANGE_T + P.TOOTH_W / 2
-    out.append(_b("set_screw", "M3", 12, (P.X_MOTOR + 13.0, P.PULLEY_W / 2 - zc, P.Z_PULLEY), (-1, 0, 0), "motor_pulley",
-                  "motor_pulley", 13.0 - 8.7 - 2.5, nut=True, note="M3 x 12 set screw, head sunk below the teeth, captive nut"))
+    zc = S.set_screw_z()
+    out.append(_b("set_screw", "M3", 12, (P.X_MOTOR + S.SET_SCREW_SEAT, P.PULLEY_W / 2 - zc, P.Z_PULLEY), (-1, 0, 0),
+                  "motor_pulley", "motor_pulley", S.SET_SCREW_SEAT - S.SET_NUT_X[1], nut=True, into="shaft",
+                  note="M3 x 12 set screw onto the shaft's flat, head sunk below the teeth, captive nut"))
     ya = -(P.CHEEK_Y[1] + 1.5)
     axle = f"M{P.AXLE_D:g}"
     out.append(_b("idler_axle", axle, 50, (P.X_IDLER, ya, P.Z_PULLEY), (0, 1, 0), "frame", "idler_slider",
@@ -109,10 +111,37 @@ def bolts():
         out.append(_b(f"as5600_mount_{i + 1}", "M3", 12, (x, P.Y_TOWER - 3.0, z), (0, 1, 0), "cart", "as5600_mount",
                       3.0 + P.TOWER_T - P.NUT["M3"][1] - 0.3, nut=True, note="M3 x 12, nut in the tower's back"))
     for sx in (-1, 1):
-        out.append(_b(f"tray_bolt_{'lr'[sx > 0]}", "M5", 10, (sx * 50.0, P.FRAME_W / 2 + 2.2, P.EXT / 2), (0, -1, 0),
-                      "frame", "electronics_tray", 2.2 - 0.2, tnut=True, note="M5 x 10 into a T-nut in the long member"))
+        out.append(_b(f"tray_bolt_{'lr'[sx > 0]}", "M5", 10, (sx * 50.0, P.FRAME_W / 2 + S.TRAY_WALL[1], P.EXT / 2), (0, -1, 0),
+                      "frame", "electronics_tray", S.TRAY_WALL[1] - S.TRAY_WALL[0], tnut=True,
+                      note="M5 x 10 into a T-nut in the long member, head on the wall's face"))
     out += _copies([_b("clip_bolt", "M5", 10, (-7.0, P.Y_POST, P.EXT + 4.0), (0, 0, -1), "frame", "cable_clip", 4.0,
                        tnut=True, note="M5 x 10 into a T-nut")], S.PARTS["cable_clip"]["copies"])
+    return out
+
+
+ENCODER_SCREWS = (30.0, 150.0)   # deg: the tower's slots an encoder screw can go into (the one at 270 is blocked)
+
+
+def option_bolts():
+    """The screws of the sensor on the machine that the drawn set leaves out (params.SENSOR): the gate checks their
+    lengths and the BOM lists them, but they are not in assembly.json, whose screws the viewer draws with the
+    AS5600 (REPORT.md, Q6). The optical encoder: two M3 through the tower into its face (its third hole, the lowest,
+    is level with the bridge's top face, which is in that screw's way: REPORT.md, Q22), and the coupler's two set
+    screws with their nuts."""
+    out = []
+    if P.SENSOR != "encoder":
+        return out
+    c = P.COUPLER
+    for ym, what in ((c["y0"] + 4.0, "the pivot shaft's flat"), (c["y1"] - 6.0, "the encoder's shaft")):
+        out.append(_b(f"coupler_set_screw_{len(out) + 1}", "M3", 8, (0, ym, P.Z_SHAFT + c["r"]), (0, 0, -1), "pendulum_opt",
+                      "coupler", c["r"] - (S.COUPLER_NUT_Z + P.NUT["M3"][1] + 0.3), nut=True, into="shaft",
+                      note=f"M3 x 8 set screw onto {what}, nut in the coupler's side slot: snug, no more"))
+    for i, ang in enumerate(ENCODER_SCREWS):
+        r = sum(P.LPD3806["pcd"]) / 4
+        u, v = np.cos(np.radians(ang)), np.sin(np.radians(ang))
+        out.append(_b(f"encoder_screw_{i + 1}", "M3", 8, (r * u, P.Y_TOWER, P.Z_SHAFT + r * v), (0, 1, 0), "cart_opt",
+                      "pivot_bridge", P.TOWER_T, into="encoder",
+                      note="M3 x 8 through the tower into the encoder's face (a x 6 holds by two threads)"))
     return out
 
 

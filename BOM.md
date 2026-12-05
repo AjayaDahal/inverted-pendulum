@@ -42,11 +42,11 @@ print times are in [`tracker.md`](tracker.md); where each part goes, in [`DESIGN
 | 8 mm rod | 2 | 675 mm or longer, 114 mm apart (98-130 fit) |
 | SK8 rod support | 4 | on the top end bars, as built |
 | SC8UU bearing block | 4 | under the carriage plate, 4 x M4 x 10 each |
-| KP08 pillow block | 2 | on the pivot bridge, in line, 70 mm apart |
-| 6 x 2.5 mm diametric magnet | 1 | diametrically magnetised; most AS5600 boards come with one |
-| AS5600 magnetic encoder board | 1 | corner holes 18-26 mm apart |
-| optional: 600 P/R optical encoder | 1 | instead of the AS5600: 38 mm body, 6 mm shaft, M3 on a 28-32 mm circle |
-| NEMA 17 stepper | 1 | the owner's: 34 mm, 0.8 A a phase, about 0.26 N m holding; 1/16 microstepping |
+| KP08 pillow block | 2 | on the pivot bridge, in line, 70 mm apart, 2 x M4 x 16 each through their 4.8 mm holes |
+| 6 x 2.5 mm diametric magnet | 1 | diametrically magnetised; most AS5600 boards come with one (the other sensor: not fitted) |
+| AS5600 magnetic encoder board | 1 | corner holes 18-26 mm apart (the other sensor: not fitted) |
+| optional: 600 P/R optical encoder | 1 | instead of the AS5600: 38 mm body, 6 mm shaft, M3 on a 28-32 mm circle: the sensor on the machine |
+| NEMA 17 stepper | 1 | the owner's: 34 mm, 0.8 A a phase, about 0.26 N m holding; shaft 20 mm from its face (its data sheet: measure it); 1/16 microstepping |
 | origin mechanical endstop (-x) | 1 |  |
 | stepper driver carrier (A4988 / DRV8825) | 1 | step/dir driver (TMC2209, A4988 or DRV8825) set to 1 A peak, with its heatsink |
 | controller (Arduino Uno / Nano or ESP32) | 1 | runs firmware/pendulum (FastAccelStepper: not an STM32) |
@@ -64,14 +64,14 @@ print times are in [`tracker.md`](tracker.md); where each part goes, in [`DESIGN
 | M3 x 20 | 4 | `pendulum_hub`, `pendulum_tip` |
 | M3 x 30 | 2 | `idler_mount` |
 | M4 x 10 | 16 | `carriage_plate` |
+| M4 x 16 | 4 | `pivot_bridge` |
 | M4 x 50 | 1 | `idler_slider` |
 | M5 x 10 | 11 | `motor_mount`, `idler_mount`, `electronics_tray`, `cable_clip` |
 | M5 x 12 | 1 | `switch_mount` |
-| M5 x 16 | 4 | `pivot_bridge` |
 | M5 x 20 | 4 | `pivot_bridge` |
 | M3 nut | 20 | `belt_clamp`, `clamp_jaw`, `motor_pulley`, `rod_bumper`, `pendulum_hub`, `pendulum_tip`, `magnet_cap`, `as5600_mount` |
-| M4 nut | 1 | `idler_slider` |
-| M5 nut | 8 | `pivot_bridge` |
+| M4 nut | 5 | `pivot_bridge`, `idler_slider` |
+| M5 nut | 4 | `pivot_bridge` |
 | T-nut M5 | 12 | `motor_mount`, `idler_mount`, `switch_mount`, `electronics_tray`, `cable_clip` |
 | M5 washer | 4 | under the `pivot_bridge` bolts' heads (slotted flanges) |
 
@@ -79,11 +79,11 @@ print times are in [`tracker.md`](tracker.md); where each part goes, in [`DESIGN
 
 - 4 x M2.5 x 6 self-tapping screws (or M3) for the AS5600 board on its adapter.
 - M3 screws or standoffs for the driver carrier and the controller on the tray (their slots take M3).
-- Optical-encoder option: 3 x M3 x 6 into the encoder's face.
+- The optical encoder (fitted): 2 x M3 x 8 through the tower into its face (not x 6: the tower is 5 mm thick; its lowest hole is level with the bridge's top face and takes no screw), and 2 x M3 x 8 with nuts in the coupler, snug. The screws listed above for `magnet_cap` and `as5600_mount` are the AS5600's.
 - CA glue (pulley flanges, the magnet in its cap), zip ties (sensor lead, tray), medium thread
   locker for the pulley's set screw (optional), a drop of grease or oil for the idler's sleeve.
 - A 47-100 uF electrolytic capacitor across the driver's motor supply, if the carrier has none.
 - Arduino IDE (or arduino-cli) with the FastAccelStepper library, to load `firmware/pendulum`.
 
-**To confirm before printing:** that the drawer holds the 12 T-nuts and the M4 x 50 idler
-axle.
+**To confirm before printing:** that the drawer holds the 12 T-nuts, the M4 x 50 idler
+axle and the 4 M4 x 16 screws and nuts for the KP08s.

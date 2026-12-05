@@ -36,23 +36,43 @@ Y_FRONT = -FRAME_W / 2                   # -96.5: the frame's front face
 ROD_D = 8.0
 ROD_SPACING = 114.0                      # centres: calipers across both rods (photo 17) read 122 - 8
 Y_ROD = ROD_SPACING / 2
+# SK8: Wangong's SK series table (https://www.xemstudio.com/objects/sk-shaft-supports/): centre height 20, width 42,
+# 14 along the rod, 32.8 high, 2 x 5.5 mm holes 32 apart for M5. As the design had them (REPORT.md, Q21).
 SK8 = dict(w=42.0, h_total=32.8, t=14.0, h=20.0, bolt=32.0)
-Z_ROD = FRAME_H + SK8["h"]               # 320
-X_SK8_IN = X_END - SK8["t"] / 2          # 326: SK8 inner faces
+Z_ROD = FRAME_H + SK8["h"]               # 339
+X_SK8_IN = X_END - SK8["t"] / 2          # 323.25: SK8 inner faces
 ROD_L = 2 * (X_END + SK8["t"] / 2)       # 674.5: at least this, to reach through both SK8s
+# SC8UU: Samick's catalogue (https://bearingsize.info/catalogue-online/linear-bearings/bearing-sc8uu-samick-obj177997.html):
+# 34 wide, 30 long, 22 high, rod 11 below the mounting face, 4 x M4 holes 24 x 18, 56 g. The catalogue's thread is
+# 8 deep (NopSCADlib, SCS8UU L1), yet an M4 x 10 stopped about 6 mm into the owner's (REPORT.md, R15): `thread`
+# stays what held on his old plate until he measures it.
 SC8UU = dict(l=30.0, w=34.0, h=22.0, h_axis=11.0, hole_l=18.3, hole_w=23.8,   # holes: his calipers (2026-11-11)
-             thread=4.0)   # M4 thread depth: not measured; the old 6 mm plate's M4 x 10 went this deep and held
+             thread=4.0,   # M4 thread depth: not measured; the old 6 mm plate's M4 x 10 went this deep and held
+             mass=0.056)   # kg (Samick); the model had 40 g (REPORT.md, Q5)
 BEARING_X = 60.0                         # SC8UU centres at x_cart +-60
-Z_PLATE0 = Z_ROD + SC8UU["h_axis"]       # 331: carriage plate underside (SC8UU mounting faces)
+Z_PLATE0 = Z_ROD + SC8UU["h_axis"]       # 350: carriage plate underside (SC8UU mounting faces)
 PLATE_T = 8.0
-Z_PLATE1 = Z_PLATE0 + PLATE_T            # 339
+Z_PLATE1 = Z_PLATE0 + PLATE_T            # 358
 PLATE_X = BEARING_X + SC8UU["l"] / 2     # 75: half-length, flush with the SC8UU ends
 PLATE_Y = 80.0                           # half-width: over the SC8UU blocks, behind the pendulum
 SC_SLOT = 8.0                            # SC8UU holes slotted +-8 in y: rods 98..130 apart fit
 
 # ---------------------------------------------------------------- motor, belt, pulleys
-NEMA17 = dict(side=42.3, length=40.0, hole=31.0, boss=22.0, boss_h=2.0, shaft=5.0, shaft_len=24.0,
-              flat=0.5, chamfer=4.0, torque=0.26, rotor=38e-7)   # N m holding torque, kg m^2: MOTOR below
+# The motor's label is 42HB34F08AB. Its maker's sheet for the 42HB34F08AB-01 (Kjell & Company's copy,
+# https://www.kjell.com/globalassets/mediaassets/735026_90776_datasheet.pdf): 42.3 max square, 34 max long, holes
+# 31 +-0.1 apart with M3 x 0.5 threads 4 deep, boss 22 x 2, shaft 5 dia and 20 +-1 from the face (Olimex's
+# SM-42HB34F08AB: 21, https://www.olimex.com/Products/Robot-CNC-Parts/StepperMotors/SM-42HB34F08AB/), its flat
+# 15 +-0.15 long from the tip and 4.5 +-0.15 across. The design had the usual 24 mm shaft and 4.5 mm threads, never
+# checked: the pulley's set screw then sat on the shaft's very tip (REPORT.md, Q1, Q4). `length` stays 40: the room
+# a longer motor needs. To measure: DESIGN.md, "Measure first".
+NEMA17 = dict(side=42.3, length=40.0, hole=31.0, boss=22.0, boss_h=2.0, shaft=5.0, shaft_len=20.0, shaft_tol=1.0,
+              flat=0.5, flat_len=15.0, thread=4.0, chamfer=4.0,
+              torque=0.26, rotor=38e-7)   # N m holding torque, kg m^2: MOTOR below
+# HTD 8M: pulley pitch and outside diameters are Pfeifer's (20 teeth: 50.93 and 49.56,
+# https://www.pfeiferindustries.com/documents/(8mm%20HTD)%20Timing%20Belt%20Pulley%20PD%20and%20OD.pdf). Its table of
+# belts (.../documents/Timing%20Belt%20Tooth%20Profiles%20and%20Pitches.pdf) gives an HTD 8M belt 6.0 mm high with
+# 3.4 mm teeth; 5.6 is the CTD and GT2 belts' height. `thick` is not measured: the clamp's jaw takes 5.0-6.2
+# (REPORT.md, Q15).
 BELT = dict(pitch=8.0, width=20.0, thick=5.6, tooth_h=3.38, pld=0.686, kg_per_m=0.13)  # HTD 8M-20 (calipers: 20.0-20.6)
 BELT_TEETH = 175                         # the closed loop's teeth: counted by the owner, stamped 1400 mm
 TEETH = 20
@@ -104,10 +124,10 @@ BUMPER_W = 10.0                          # rod collars: the SC8UU blocks stop on
 BUMPER_OD = 20.0
 # Stops against the SK8s, or further in if the pulleys sit inboard (a short belt): the clamp keeps
 # 3 mm from the nearer pulley's flange
-X_STOP = min(X_SK8_IN - BUMPER_W - PLATE_X, C_NOM / 2 - R_FLANGE - CLAMP["len"] / 2 - 3.0)   # 241
+X_STOP = min(X_SK8_IN - BUMPER_W - PLATE_X, C_NOM / 2 - R_FLANGE - CLAMP["len"] / 2 - 3.0)   # 238.25
 X_BUMPER = X_STOP + PLATE_X              # bumpers' inner faces: the SC8UU ends at the stops
 X_SWITCH = X_STOP - 4.0                  # limit switches trip 4 mm before the stops
-X_SOFT = X_SWITCH - 6.0                  # 231: software limit the controller keeps to
+X_SOFT = X_SWITCH - 6.0                  # 228.25: software limit the controller keeps to
 
 # ---------------------------------------------------------------- pivot, pendulum, sensor
 ARM_GAP = 8.0                            # arm to the frame's front face
@@ -115,14 +135,20 @@ ARM_T, ARM_W = 10.0, 20.0                # arm section: thickness along y, width
 Y_ARM = Y_FRONT - ARM_GAP - ARM_T / 2    # -109.5
 HUB = dict(len=18.0, r=15.0, socket=25.0)
 Y_HUB = (Y_ARM - HUB["len"] / 2, Y_ARM + HUB["len"] / 2)   # -118.5..-100.5
-KP08 = dict(l=55.0, j=42.0, a=13.0, base_t=5.5, h=15.0, top=28.5, ring_w=19.0, ring_od=15.0, slot=6.5)
+# KP08: Maedler's table for the KP 08 (https://maedlernorthamerica.com/partshop/ball-pillow-block-bearing-kp-08-
+# bore-8mm-material-zinc-die-cast-pn-62560800/): 55 long, 13 wide, bolt holes 42 apart and 4.8 mm across (M4: an M5
+# does not go through), base 5 thick, shaft 15 above the base, 29 high, inner ring 11.5 long with its set screws
+# 3.5 from one end, 70 g. The design had 6.5 mm slots for M5 bolts, a 5.5 mm base and 65 g, never checked
+# (REPORT.md, Q2). `ring_w` is the room the layout keeps along the shaft for each block, not the ring's length.
+KP08 = dict(l=55.0, j=42.0, a=13.0, base_t=5.0, h=15.0, top=29.0, ring_w=19.0, ring_od=15.0, ring_l=11.5, hole=4.8,
+            bolt="M4", mass=0.070)
 Y_KP_F = Y_HUB[1] + 1.5 + KP08["ring_w"] / 2        # -89.5: front pillow block
 KP_SPACING = 70.0
 Y_KP_R = Y_KP_F + KP_SPACING                        # -19.5: rear pillow block
 BRIDGE_T = 12.0
 BRIDGE_X = 32.0                                     # half-width of the pivot bridge
-Z_BRIDGE1 = Z_PLATE1 + BRIDGE_T                     # 351
-Z_SHAFT = Z_BRIDGE1 + KP08["h"]                     # 366: pivot axis
+Z_BRIDGE1 = Z_PLATE1 + BRIDGE_T                     # 370
+Z_SHAFT = Z_BRIDGE1 + KP08["h"]                     # 385: pivot axis
 SHAFT_D = 8.0
 # the pivot shaft is printed (PLA): 0.1 under the KP08s' 8 mm bore; a flat along it is its print face
 # and takes the set screws
@@ -133,7 +159,12 @@ SHAFT_L = 115.0
 Y_SHAFT_START = Y_SHAFT_END - SHAFT_L               # -116
 ARM_L = 300.0                                       # pivot axis to the arm's tip
 TIP = dict(len=24.0, wall=2.4)                      # tip cap over the arm's end
-AS5600 = dict(board=23.0, pcb=1.6, chip=1.5, standoff=6.0, magnet_d=6.0, magnet_t=2.5, gap=1.5)   # adapter 3 + pads 3
+# AS5600 (ams datasheet v1-06, https://files.seeedstudio.com/wiki/Grove-12-bit-Magnetic-Rotary-Position-Sensor-AS5600/
+# res/Magnetic%20Rotary%20Position%20Sensor%20AS5600%20Datasheet.pdf): air gap 0.5-3 mm typ., the magnet's axis
+# within 0.25 mm of the package's centre for a 6 mm magnet, SOIC-8 at most 1.75 high. The board's size and holes
+# and the magnet are the usual module's, not measured.
+AS5600 = dict(board=23.0, pcb=1.6, chip=1.5, standoff=6.0, magnet_d=6.0, magnet_t=2.5, gap=1.5,   # adapter 3 + pads 3
+              gap_range=(0.5, 3.0), axis_tol=0.25, mass=0.004)
 MAGNET_SPACER = 5.0                                 # plastic between the shaft's end and the magnet (needed with a steel shaft)
 Y_MAGNET = Y_SHAFT_END + MAGNET_SPACER + AS5600["magnet_t"]                                   # magnet face
 Y_TOWER = Y_MAGNET + AS5600["gap"] + AS5600["chip"] + AS5600["pcb"] + AS5600["standoff"]   # 17.1
@@ -141,7 +172,20 @@ Y_BRIDGE = (Y_KP_F - KP08["a"] / 2 - 1.5, Y_TOWER + TOWER_T)   # -97.5..22.1
 BRIDGE_SLIDE = 10.0                                 # the bridge slides +-10 in y: frames 173..213 wide fit
 BRIDGE_BOLT_Y = (-PLATE_Y + 12.0, Y_KP_R)           # bridge to plate: 2 x M5 a side, near each KP08
 CAP = dict(y0=Y_SHAFT_END - 8.0, y1=Y_MAGNET, r=9.0)                # magnet cap on the shaft end
-LPD3806 = dict(d=38.0, length=35.5, shaft=6.0, shaft_len=13.0, boss_d=20.0, boss_h=5.0, pcd=(28.0, 32.0))
+# 600 P/R encoder (LPD3806-600BM-G5-24C class; its maker's listing, https://www.made-in-china.com/showroom/jn-syjm/
+# product-detailtsLnXSdoEaWV/China-Lpd3806-600bm-G5-24c-Ab-Two-Phase-5-24V-600-Pulses-Incremental-Optical-Rotary-
+# Encoder.html: 100 g, starting torque 1.5 mN m, 10 N radial on the shaft, open-collector A and B; DFRobot's SEN0230
+# of the same family, https://wiki.dfrobot.com/Incremental_Photoelectric_Rotary_Encoder_-_400P_R_SKU__SEN0230:
+# body 39 x 36.5, shaft 6 x 13, boss 20 x 4.85, M3 holes). `friction` is the most its own bearings and seal may
+# add to the pivot's (REPORT.md, Q7).
+LPD3806 = dict(d=38.0, length=35.5, shaft=6.0, shaft_len=13.0, boss_d=20.0, boss_h=5.0, pcd=(28.0, 32.0),
+               mass=0.100, friction=0.0015)
+# The angle sensor on the machine: "encoder" (the owner's 600 P/R one, with `coupler`) or "as5600" (with
+# `magnet_cap` and `as5600_mount`). The print list, the model's masses and the gate's clash check follow it;
+# the firmware's USE_ENCODER is set by hand (pendulum.ino) and the gate compares the two (REPORT.md, Q5, Q6).
+SENSOR = "encoder"
+SENSOR_PARTS = {"as5600": ("magnet_cap", "as5600_mount"), "encoder": ("coupler",)}
+SENSOR_VITAMINS = {"as5600": ("as5600", "magnet"), "encoder": ("lpd3806",)}
 COUPLER = dict(y0=Y_SHAFT_END - 8.0, y1=Y_TOWER - 1.0, r=9.0)
 
 # ---------------------------------------------------------------- limit switches, cables, electronics
@@ -153,6 +197,10 @@ TRAY = dict(x=150.0, y=110.0, t=3.0)
 # ---------------------------------------------------------------- printing and fits
 BED = 250.0                              # Kobra S1
 D_M3, D_M4, D_M5 = 3.4, 4.5, 5.5         # clearance holes
+# The frame's slots, face to floor, the lip's thickness and a T-nut's: not measured (DESIGN.md, "Measure first").
+# The frame model cuts its slots SLOT_DEPTH deep; a screw into a T-nut must reach the nut and stop short of the
+# floor (REPORT.md, Q8).
+SLOT_DEPTH, SLOT_LIP, TNUT_T = 6.0, 2.0, 4.0
 D_M3_TAP = 2.6                           # M3 screwed straight into printed plastic
 NUT = {"M3": (5.5, 2.4), "M4": (7.0, 3.2), "M5": (8.0, 4.0)}     # across flats, thickness
 HEAD = {"M3": (5.6, 3.0), "M4": (7.0, 4.0), "M5": (8.5, 5.0)}    # socket head diameter, height
@@ -170,6 +218,10 @@ CTRL_HZ = 200                            # control loop
 # resistance and inductance are that class's (34 mm motors wound for 0.4 A and 1.3 A, scaled to
 # 0.8 A), on the weak side, until he measures a coil's resistance. NEMA17's length stays 40: the
 # room a longer motor needs.
+# Two data sheets carry that label (REPORT.md, Q3). The 42HB34F08AB-01's (Kjell & Company's copy, NEMA17 above):
+# 0.84 A, 5.75 ohm, 9.3 mH, 2.8 kg cm (0.275 N m): these numbers, a little on the weak side. Olimex's
+# SM-42HB34F08AB (NEMA17 above): 1.33 A, 2.2 ohm, 2.5 mH, 22 N cm: at DRIVE's 1.0 A that one gives half the force
+# (4.6 N at the belt), less than a run needs. A coil's resistance tells which he has: about 5.8 ohm or about 2.2.
 MOTOR = dict(i_rated=0.8, r=6.8, l=9e-3, pole_pairs=50)
 # driver current (A peak per phase; on a TMC2209 carrier Vref in volts is this number, and the rms
 # is 0.71 of it: 1.0 A peak heats the motor 78 % as much as its rated 0.8 A in both phases), supply
@@ -193,5 +245,9 @@ PIVOT_FRICTION = 0.0025                  # N m: the swing-up is checked up to th
 # mN m): the goal for the pivot, and the sim's nominal run (DESIGN.md, "Pendulum")
 PIVOT_FRICTION_GOAL = 0.0005             # N m
 ANGLE_OFFSET = 1.0                       # deg
-MASS_VITAMINS_CART = dict(sc8uu=4 * 0.040, kp08=2 * 0.065, screws=0.040, as5600=0.004)
+# What rides on the cart besides the printed parts and their screws (kg): the bearing blocks at their catalogue
+# weights and the angle sensor that is fitted (SENSOR). The model had 40 g blocks and always the 4 g AS5600 board:
+# 0.17 kg less than the machine with its optical encoder (REPORT.md, Q5).
+MASS_VITAMINS_CART = dict(sc8uu=4 * SC8UU["mass"], kp08=2 * KP08["mass"], screws=0.040,
+                          **{SENSOR: {"as5600": AS5600["mass"], "encoder": LPD3806["mass"]}[SENSOR]})
 STEEL = 7.85                             # g/cm^3

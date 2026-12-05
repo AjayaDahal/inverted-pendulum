@@ -17,6 +17,19 @@
   screw holes, the SK8's and KP08's heights, the KP08's bolts, the switch boards. Before he prints
   a part that bolts to one, ask him to measure it with calipers, and mark a near-symmetric part
   with which way it goes on: the first carriage plate did not go on its blocks (REPORT.md, R12, R13).
+  A catalogue size comes from the part's own maker's drawing, with its link in `params.py`, never
+  from "the usual" one: the motor's shaft was taken as 24 mm (its sheet: 20), the KP08's bolts as
+  M5 (its table: 4.8 mm holes, M4), and both were printed (REPORT.md, Q1, Q2). What he has not
+  measured goes into `tracker.md`'s "Measure before printing" (`make_tracker.py`).
+- `params.SENSOR` is the angle sensor on the machine (the optical encoder). The gate's clash and
+  bolt checks, the mass model, the BOM and the to-print project follow it, the other sensor's
+  parts are still checked, and the `firmware` check fails when `USE_ENCODER` in `pendulum.ino`
+  disagrees. The fitted sensor's screws are in `hardware.option_bolts()`, not in
+  `assembly.json`: `make_viewer.py` passes them and `params.SENSOR` to the viewer, which starts on
+  the fitted sensor and shows either set with its sensor switch (REPORT.md, Q6).
+- The gate has twelve checks; it writes its result to `viewer/gate.json` on every run and the viewer
+  shows that file, never a typed-in count. Put a new rule into the check it belongs to. Each print file must be one closed solid (`parts`); a screw into a slot or a blind
+  thread must stop short of its floor or end, the depths in `params.py` (`bolts`).
 - Parts print without supports: the gate's `overhang` check slices each print-ready part and fails
   on anything that starts in mid-air, reaches more than 3 mm out held on one side, or bridges more
   than 34 mm. Fix the shape (45° gussets, chamfers) or the print orientation; don't turn supports on.
@@ -30,9 +43,10 @@
 - `3mf/complete_project_kobra_s1.3mf` is every plate, PETG and PLA, in one project for his one
   printer (his choice: not one project per material).
 - `3mf/to_print_kobra_s1.3mf` is his print list: `scripts/make_to_print.py` leaves out the parts
-  he keeps (`HAVE`), puts parts he may not need on OPTION beds (`MAYBE`: his own idler pulley may
-  replace the printed one) and takes one sensor's parts (`SENSOR`). When he says what he has, edit
-  those and rebuild; the gate fails when the project is stale. It holds both materials (filament 1
+  he keeps (`HAVE`: every copy not in `TO_PRINT`), puts parts he may not need on OPTION beds
+  (`MAYBE`: none now) and takes the fitted sensor's parts (`params.SENSOR`). When he says what he
+  has, edit those, set `tracker.md`'s Status column to match, and rebuild; the gate fails when the
+  project is stale. It holds both materials (filament 1
   PLA, 2 PETG, one material per bed, PETG beds first); `--verify` checks each bed against the same
   bed sliced with its own material's presets, and the gate audits the file (`audit()`).
 - After any change to `scripts/` or `slicer_profiles/`, run `python scripts/build_all.py`
@@ -63,7 +77,9 @@
   `python scripts/check_unseen.py 1000 <seed> <candidates.jsonl>`: the best on the tuning runs has
   failed 1 in 5 unseen ones (REPORT.md, P3-P6), and a candidate that passed all of one thousand
   failed 4 of the next, so check on more than one seed, against the one in `sim.CANDIDATES` on the same
-  runs (3393 of 3400 over seeds 777, 999, 4242, 31337), and read how the failures end: never up
+  runs (3387 of 3400 over seeds 777, 999 and 4242, 1000 runs each, and 31337, 400, with the
+  cart at its real weight: REPORT.md, Q5; two of the 13 cross the force budget by under 0.1 N),
+  and read how the failures end: never up
   is harmless, the cart past the soft limit is not, and a candidate with two more passes was
   dropped for one such run. A candidate must also pass the nudged runs
   it prints: one failing there fails the gate after a re-slice (P17, P18). After a change that
@@ -72,13 +88,17 @@
   upright error, drive current, friction) are in `params.py`; each one is a premortem finding, so
   loosen none without the check on the machine that justifies it.
 - The motor is the owner's: a 34 mm NEMA 17 rated 0.8 A a phase (label 42HB34F08AB, read from a
-  photo; its resistance and inductance in `params.MOTOR` are its class's, to confirm), run at
-  1.0 A peak (Vref 1.00 V on his TMC2209). The design first assumed a 1.7 A one at 1.5 A: this
+  photo; its resistance and inductance in `params.MOTOR` are its class's, to confirm: two motors
+  carry that label, 0.84 A and 5.75 Ω or 1.33 A and 2.2 Ω, and one coil's resistance tells which:
+  REPORT.md, Q3), run at 1.0 A peak (Vref 1.00 V on his TMC2209). The design first assumed a 1.7 A one at 1.5 A: this
   one ran hot (REPORT.md, P18). On the machine the cart followed a tenth to a quarter of what was
   commanded, for a reason still open: the firmware's `p` test (strokes at 60-120 % of the run's
   acceleration, the switch counting lost steps) must pass before any controller change is blamed
   or tried. The telemetry's x and v are commanded, not measured: the pendulum's motion tells what
-  the cart really did.
+  the cart really did, and the firmware now uses it (`KickCheck` in `controller.h`, the `d`
+  test's nudge: REPORT.md, Q13). The ordered checks for the bench are in REPORT.md, "Bench
+  procedure for P18"; nothing there has been run yet, so write no result into the report that
+  the owner has not sent.
 - "Balanced" is not "still": a candidate that passes every run can still hunt. The pivot's
   stick-slip sets the hunting (`sim.hunting`, REPORT.md P16): an observer and friction compensation
   barely move it, but stiff angle and speed gains (large q on v and theta, small on x) delay its
@@ -92,8 +112,9 @@
 - Firmware compile check (not in CI): arduino-cli with the `arduino:avr` and `esp32:esp32` cores and
   FastAccelStepper; it builds for `arduino:avr:uno`, `arduino:avr:nano` and `esp32:esp32:esp32`
   with both sensors (`USE_ENCODER` 0 and 1) and no warnings in its own files. The Nano build with
-  the AS5600 and two switches (`SINGLE_SWITCH 0`) has 178 bytes of its flash left (30542 of 30720;
-  his build, encoder and one switch: 28040): new firmware text must come out of old text.
+  the AS5600 and two switches (`SINGLE_SWITCH 0`) has 156 bytes of its flash left (30564 of 30720;
+  his build, encoder and one switch: 28034), with FastAccelStepper 2.0.2, which
+  `firmware/platformio.ini` pins: new firmware text must come out of old text.
 - Renders: after a geometry change, `python scripts/capture.py` (headless Edge, a few minutes)
   re-renders `renders/*.png` and the README's GIFs; `--gif` redoes only the animations. Check a
   GIF has more than one frame: Pillow merges identical frames into one.

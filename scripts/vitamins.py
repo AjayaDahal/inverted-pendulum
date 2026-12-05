@@ -11,7 +11,7 @@ import numpy as np
 from build123d import Face, Pos, Rot, Vector, Wire, extrude
 
 import params as P
-from cad import box, cyl_x, cyl_y, cyl_z, hex_z, prism_yz, slot_z
+from cad import box, cyl_x, cyl_y, cyl_z, hex_z, prism_yz
 
 STEEL, ALU, BLACK, DARK = "#9aa3ad", "#c7ccd2", "#26282b", "#3a3d42"
 
@@ -102,7 +102,8 @@ def sc8uu(x, y):
 
 # ---------------------------------------------------------------- pivot
 def kp08(y):
-    """KP08 pillow block at (0, y) on the pivot bridge, bore along y at Z_SHAFT."""
+    """KP08 pillow block at (0, y) on the pivot bridge, bore along y at Z_SHAFT. Its feet have round
+    holes for M4 (params.KP08: Maedler's table), not the slots for M5 first drawn (REPORT.md, Q2)."""
     k = P.KP08
     z0 = P.Z_BRIDGE1
     a = k["a"] / 2
@@ -112,7 +113,7 @@ def kp08(y):
     insert = cyl_y(k["ring_od"] / 2, 0, P.Z_SHAFT, y - k["ring_w"] / 2, y + k["ring_w"] / 2)
     body = base + web + ring + insert - cyl_y(P.SHAFT_D / 2, 0, P.Z_SHAFT, y - 12, y + 12)
     for sx in (-1, 1):
-        body -= slot_z(k["slot"] / 2, sx * (k["j"] / 2 - 1.5), y, sx * (k["j"] / 2 + 1.5), y, z0 - 1, z0 + 8)
+        body -= cyl_z(k["hole"] / 2, sx * k["j"] / 2, y, z0 - 1, z0 + 8)
     return body
 
 
@@ -152,8 +153,9 @@ def nema17():
     body = extrude(face, amount=m["length"], dir=(0, 1, 0))
     boss = cyl_y(m["boss"] / 2, P.X_MOTOR, P.Z_PULLEY, yf - m["boss_h"], yf)
     sh = cyl_y(m["shaft"] / 2, P.X_MOTOR, P.Z_PULLEY, yf - m["shaft_len"], yf)
-    flat = box(P.X_MOTOR + m["shaft"] / 2 - m["flat"], P.X_MOTOR + 3, yf - m["shaft_len"] - 1, yf - 9,
-               P.Z_PULLEY - 3, P.Z_PULLEY + 3)            # D flat facing +x, where the pulley's set screw is
+    flat = box(P.X_MOTOR + m["shaft"] / 2 - m["flat"], P.X_MOTOR + 3, yf - m["shaft_len"] - 1,
+               yf - m["shaft_len"] + m["flat_len"],
+               P.Z_PULLEY - 3, P.Z_PULLEY + 3)            # D flat from the tip, facing +x, where the pulley's set screw is
     out = body + boss + sh - flat
     for sx in (-1, 1):
         for sz in (-1, 1):

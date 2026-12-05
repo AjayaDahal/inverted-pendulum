@@ -29,10 +29,11 @@ laid flat and the idler off the machine on its axle (M5, M6).
 | A9 | Loose electronics and leads | minor | fixed in v1 (tray, clips, strain relief) |
 | G1-G9 | Found by the gate while designing v1, and by the owner's slicer | | all fixed (below) |
 | M1-M7 | The measuring photos: frame, rods and belt not as modelled; the belt's teeth and the idler from the third set; then the frame's profile, by calipers | major: the parts would not have fitted | fixed: design rebuilt to the measurements (below) |
-| O1-O4 | Open: to confirm on the real machine | | O1, O2 closed (the frame's height and the belt's teeth, measured); O4 closed (a printed shaft); O3 to confirm (below) |
-| P1-P19 | Premortem: how the finished machine could still fail; then the first runs on it | | fixed in the design, controller or firmware; P3, P9-P16 also need a check on the machine; P18 open: the drive dies under a second into a run and stays dead; P19 fixed: `s` let the cart coast (below) |
-| R1-R16 | Printing: an audit of the 3MFs and G-code and a premortem of the prints, before the first one; then the first carriage plate, which did not go on its blocks and then would not clamp; then multi-plate GUI grid offset | P1 print: walls laid in mid-air (the thrust stand's crank fault); a printed plate that did not fit; 3MF multi-plate boundary error in Anycubic Slicer Next GUI | R1-R5, R16 fixed and gated, R11 done; R7-R10 are checks at print time; R12, R13 open: measurements from the owner (SC8UU & endstop PCB done); R14 a check at assembly; R15 fixed, shims for the printed plate (below) |
+| O1-O4 | Open: to confirm on the real machine | | O1, O2 closed (the frame's height and the belt's teeth, measured); O4 closed (a printed shaft); O3: the optical encoder is the one fitted (`params.SENSOR`, Q6), its sizes still to measure (below) |
+| P1-P19 | Premortem: how the finished machine could still fail; then the first runs on it | | fixed in the design, controller or firmware; P3, P9-P16 also need a check on the machine; P18 open: the drive dies under a second into a run and stays dead (its analysis from the design side and the bench procedure: Q1, Q3, Q12, Q13, below); P19 fixed: `s` let the cart coast (below) |
+| R1-R16 | Printing: an audit of the 3MFs and G-code and a premortem of the prints, before the first one; then the first carriage plate, which did not go on its blocks and then would not clamp; then multi-plate GUI grid offset | P1 print: walls laid in mid-air (the thrust stand's crank fault); a printed plate that did not fit; 3MF multi-plate boundary error in Anycubic Slicer Next GUI | R1-R5, R16 fixed and gated, R11 done; R7-R10 are checks at print time; R12, R13 open: measurements from the owner (SC8UU & endstop PCB done; the rest listed in `tracker.md`, "Measure before printing"); R14 a check at assembly; R15 fixed, shims for the printed plate (below) |
 | SW-1–SW-5 | Stationary −x origin switch mount & single-switch homing premortem | mechanical wall, overhang crush, pin rocking, homing runaway & serial newline abort | all fixed in `switch_mount` & `pendulum.ino`, gated (below) |
+| Q1-Q24 | 2026-12-04 independent premortem: the bought parts against their makers' drawings, the print files as meshes, every screw, the machine as built (optical encoder), P18 from the design side, the copper-tape board. Nothing in it was run on the machine | Q1 blocks the drive: the pulley's set screw sits on the tip of the motor's 20 mm shaft. High: the KP08s take M4, not M5 (Q2); two motors under one label (Q3); a TMC2209 that switches a coil off and stays off (Q12). The cart is 0.16 kg heavier than modelled (Q5) | fixed in the CAD, the gate and the firmware: Q1, Q2, Q4-Q6, Q8-Q10, Q12, Q13, Q18-Q20, Q22-Q24. For the owner: the measurements in `tracker.md`; print the motor pulley again and rework four printed parts; the bench procedure for P18; Q3, Q7, Q11, Q14, Q16, Q17 (below) |
 
 ## As built (v0)
 
@@ -158,6 +159,8 @@ fit inside the end frames (over about 185 teeth: then cut it once and clamp both
 
 **O3. The angle sensor.** The design takes an AS5600 board (corner holes 18-26 mm apart) and its
 6 x 2.5 mm diametric magnet, or a 600 P/R optical encoder (38 mm, 6 mm shaft, M3 on 28-32 mm).
+The encoder is the one fitted (`params.SENSOR`, 2026-12-04: Q6); its sizes are its maker's, not
+yet his calipers' (`tracker.md`, "Measure before printing").
 
 **O4. The shaft.** Closed: printed (`pivot_shaft`, PLA, 2026-11-17; he wanted no metal part to
 find). This note had said printing was not an option through the KP08s' set screws. A flat along
@@ -194,7 +197,7 @@ rest on paper. The first version of the controller failed most of them in simula
 | P15 | The pendulum hits something or someone | geometry | check: keep-out zone |
 | P16 | Balanced, the pendulum hunts | settled state in the sim | fixed: pivot goal, `f` test, gate bound; check: free the pivot |
 | P17 | A robustness run on a knife edge | the gate, after the printed shaft | fixed: narrower catch, checked on unseen and nudged runs |
-| P18 | The motor is smaller than assumed, and on the machine the cart does not follow | the owner's telemetry of the first swing-ups | model and controller fixed for the real motor; **open:** why the cart follows a tenth to a quarter of what is commanded (`p` test) |
+| P18 | The motor is smaller than assumed, and on the machine the cart does not follow | the owner's telemetry of the first swing-ups | model and controller fixed for the real motor; **open:** why the cart follows a tenth to a quarter of what is commanded (`p` test); from the design side: Q1, Q3, Q12, and the bench procedure (2026-12-04) |
 | P19 | `s` and two faults stop the cart with next to no deceleration | the owner's telemetry: the step count ran on 1.1 m after `s` | fixed: full braking, checked on the board |
 
 **P1. The motor runs out of force.** The old check took half the holding torque (8.4 N at the
@@ -380,6 +383,13 @@ cycle clears. The drive dies in the first hard stroke and stays dead until what 
 again: a joint that opens (a motor lead, twice before), or the supply. *Check, with the motor
 dead:* 19 V across C1; the motor energised (after a jog) limp or humming; and what the repair was.
 
+*From the design side (2026-12-04, at the desk).* The pulley's set screw sits on the tip of this
+motor's shaft (Q1), which fits all three tests; two motors carry its label, one with half the force
+at this Vref (Q3); a TMC2209 can switch a coil off until it is re-enabled (Q12). The firmware now
+stops a run whose kick leaves no swing, `d` measures whether the cart follows, and the driver is
+re-armed before every homing and run (Q13, Q12). The ordered checks are in "Bench procedure for
+P18", below. Still open.
+
 **P19. `s` let the cart coast.** (2026-12-03, from the same telemetry.) After the first `s` the
 commanded position ran on from +17 to −86 mm in 3 s, after the second it ran 1.1 m, the board
 still saying homed. The run sets the stepper's acceleration to each command, and the library's
@@ -450,3 +460,242 @@ thrust stand.
 | SW-3 | **Through-hole JST & microswitch solder pins rocking** the PCB on a flat seat. | Separated open-ended `2.4 mm` relief slot clears the 3 switch legs and JST pins without compromising the `Ø 9.7 mm` M5 counterbore seat. | fixed, gated |
 | SW-4 | **Homing runaway with a single switch** if `DIR_HIGH_MOVES_PLUS` is reversed (`+x` has no hardware switch). | `home()` under `SINGLE_SWITCH 1` uses a bounded move (`2 × CFG_X_SWITCH + 20 mm`) and accepts serial abort (`s`). | fixed |
 | SW-5 | **Serial Monitor line endings (`\r`/`\n`) immediately aborting `home()`.** Sending `h` + Enter leaves `\r`/`\n` in the UART buffer; checking `if (Serial.available())` unconditionally aborted homing on the first iteration. | `home()` ignores `\r`, `\n`, and `' '` while still aborting immediately on `s` (or any non-whitespace character) in `firmware/pendulum/pendulum.ino`. | fixed |
+
+## 2026-12-04 independent premortem (`Q1`–`Q24`)
+
+Asked for with P18 open: a second look at the whole machine by someone who had not designed it,
+most of it printed and built, the drive dying in the run. The gate checks the design against
+itself, so this went looking for what the design takes on trust:
+
+- every size the CAD takes for a bought part, against its maker's drawing ("The bought parts
+  against their makers' drawings", below, with the sources);
+- every print file as a mesh (is it one closed solid?), and every screw as a solid against every
+  part, the holes it passes and the thread it ends in;
+- the machine as it is built, with the optical encoder (`USE_ENCODER 1`), not the one drawn with
+  the AS5600, which is the one the gate checked and weighed;
+- P18 from the design side: mechanics, motor and driver, firmware (the stepper library's source,
+  the interrupts' load from the disassembly);
+- the copper-tape board ([pcb/README.md](pcb/README.md), section 6).
+
+**Nothing in this section was run on the machine.** Every number is from a drawing, the CAD, the
+simulation or the firmware's host test, and says which. What only the machine can answer is in
+"Bench procedure for P18".
+
+Before any change: the gate 12/12; the firmware's host test passing (9000 control periods of 3
+runs replayed, 16 free swings); the Nano build 28,040 of 30,720 bytes (encoder, one switch) and
+30,542 (AS5600, two switches). After: the gate 12/12 with the rules below added to its checks;
+the host test passing with 12 simulated kicks added; 28,034 and 30,564 bytes.
+
+Severity: BLOCKER stops the machine working; HIGH probably does; MEDIUM costs a reprint, an
+evening or accuracy; LOW is a nuisance.
+
+| | Severity | Finding, and the evidence | Status |
+|---|---|---|---|
+| Q1 | BLOCKER for the drive | **The motor pulley's set screw sits on the tip of the motor's shaft.** The design took the usual 24 mm shaft and put the screw 12.5 mm from the pulley's back face. The sheet for the motor's label (42HB34F08AB-01) gives 20 ±1 mm from the face, and the plate and the gap take 8 of them: the shaft ends 12 mm inside the pulley (11 to 13), the 3 mm screw spans 11 to 14. It bears on the tip's edge or on nothing. The D bore is drawn 0.15 mm loose and is PETG on a warm shaft: what takes up that play and keeps the pulley from walking is the screw. A pulley that grips after the screw is tightened and lets go in the first hard strokes is what P18's third test looks like ("P18 from the design side"). | FIXED in `scripts/params.py` (`NEMA17`: shaft 20 ±1, flat 15) and `scripts/structure.py` (`set_screw_z`: the screw 4 mm or more from the tip of the shortest shaft, 7.0 mm from the back face; its nut drops in from the back face); the gate's `belt` check now holds it (`set_screw_faults`). OWNER: measure the shaft (tracker.md), then print `motor_pulley` and one `pulley_flange` again (`3mf/to_print_kobra_s1.3mf`, bed 1) |
+| Q2 | HIGH | **The KP08s' feet take M4, and the bridge was drawn for M5.** Their maker's table: bolt holes `s1` 4.8 mm, for M4. The bridge had 5.5 mm holes, M5 × 16 and M5 nut pockets; the vitamin drew slots 6.5 mm wide, so the gate saw nothing. Blocks sold as KP08 come 15 mm and 18 mm high ([NopSCADlib](https://github.com/nophead/NopSCADlib/blob/master/vitamins/pillow_blocks.scad) lists both, with M4 too): the height needs his calipers as well. (The pivot is assembled, so he has got round it; how is not known.) | FIXED in `params.KP08` (`hole` 4.8, `bolt` M4), `structure.pivot_bridge` (4.5 mm holes, M4 nut pockets), `vitamins.kp08` (round holes), `hardware.py`, BOM (4 × M4 × 16); the gate's `bolts` check now fails a screw that does not pass the hole of the part it holds. OWNER: the printed bridge is kept (rework below); measure the holes and the height |
+| Q3 | HIGH | **Two different motors carry the label 42HB34F08AB.** The -01 sheet: 0.84 A, 5.75 Ω, 9.3 mH, 2.8 kg cm. Olimex's SM-42HB34F08AB: 1.33 A, 2.2 Ω, 2.5 mH, 22 N cm. On the model the first gives 9.1 N at the cart at 1.0 A and 19 V; the second 4.6 N at that Vref, less than a run asks for (up to 5.1 N on the 48 runs), and 6.9 N at 1.5 A, which would do. `params.MOTOR` is the first, within its class. That the motor ran hot at 1.5 A fits the first (12.9 W in its windings against 4.9 W), no more than that. | OWNER: one coil's resistance, motor unplugged (5.8 Ω or 2.2 Ω). If 2.2: set `MOTOR`, `NEMA17["torque"]` and `DRIVE` in `params.py` to that sheet and run `build_all.py`; the gate's `sim` check then says whether the controller still has its force |
+| Q4 | MEDIUM | **The motor's four screws may stop on the end of its threads before they clamp it.** The sheet: M3, 4 mm deep. An M3 × 8 through the 7 mm plate with heads sunk 3.2 mm reaches 4.2 mm. A motor that is not clamped rocks under the belt's 30 N. | FIXED in `structure.py` (`CB_MOTOR` 2.8: the screws reach 3.8 mm, the heads stand 0.2 mm proud, 0.8 mm from the pulley's flange) and the gate (`bolts`: thread depths from `params`, 0.2 mm spare; `belt`: the heads' room). OWNER: the printed mount is kept (rework below); measure the thread |
+| Q5 | MEDIUM | **The cart is 0.16 kg heavier than the model had it.** The model weighed the AS5600's 4 g board, never the encoder that is fitted (100 g by its maker), and took the SC8UUs at 40 g (56 g each by Samick) and the KP08s at 65 g (70 g). Moving mass 0.90 → 1.05 kg. Same controller, simulated: all 48 runs still pass, the force in hand falls from 0.84 to 0.30 N. On 3400 random runs it was not tuned on (seeds 777, 999, 4242: 1000 each; 31337: 400) it passes 3387 where it passed 3392 with the old masses: nine never get up (four with the old weights), two cross the 80 % line of the motor's curve by under 0.1 N (none), two end with the cart too far or the pendulum down (four). | FIXED in `params.py` (`SC8UU`, `KP08`, `LPD3806` masses, `MASS_VITAMINS_CART`) and `sim.mass_model`; `sim.json`, `config.h` and DESIGN.md follow. The controller is not retuned: `p` on the machine comes first (AGENTS.md), and "Left open" says when |
+| Q6 | MEDIUM | **The gate checked a machine that is not the one built.** Its clash check left the encoder and its coupler out, its mass model and BOM took the AS5600, and nothing tied the firmware's `USE_ENCODER` to the CAD. | FIXED: `params.SENSOR` (`"encoder"`) is the sensor on the machine; `check_parts.all_solids` and `check_clash` take it (55 solids, the other sensor's parts checked too), `sim.mass_model`, `make_bom.py` and `make_to_print.py` follow it, the `bolts` check takes its four screws (`hardware.option_bolts`) and the `firmware` check fails when `USE_ENCODER` disagrees |
+| Q7 | MEDIUM | **The encoder's own friction is above the pivot's goal.** Its maker gives a starting torque of up to 1.5 mN m; the goal for the whole pivot is 0.5 and the `f` test read 1.14. Freeing the KP08s (P16) cannot get below what the encoder takes. Its shaft is rated for 10 N across: a coupler forced onto shafts out of line loads it and adds drag. | OWNER: fit the coupler with the KP08s' bolts loose, then tighten them with the shaft turning; `f` with the coupler on and with it off tells the encoder's share. If the hunting matters (about 1.4° and 27 mm at 1.14 mN m, simulated), the AS5600 is the frictionless one. `params.LPD3806` records the figure |
+| Q8 | MEDIUM | **The tray's two M5 × 10 stop on the slot's floor.** Their heads were sunk 2.8 mm into the tray's 4.8 mm wall: the screw reaches 8 mm into a slot taken as 6 mm deep (not measured). The gate had no depth for a slot. | FIXED in `structure.electronics_tray` (heads on the wall's face: 5.2 mm in), `params.SLOT_DEPTH`, `SLOT_LIP`, `TNUT_T` and the gate's `bolts` check (a T-nut screw takes most of the nut and stops short of the floor). For the printed tray: `fixes/tray_spacers_pla.3mf` (`make_fixes.py`), or M5 × 8. OWNER: measure the slot |
+| Q9 | LOW | **`cable_clip` was two bodies.** Its loop rested on its base along one line (a cylinder on a plane): two solids in the print file, joined in the print by one bead of plastic at best. | FIXED in `structure.cable_clip` (`CLIP_SINK`: the loop 1 mm into the base); the gate's `parts` check now fails a print file that is not one closed solid |
+| Q10 | LOW | **`switch_mount`'s key met its bolt hole in two knife edges** (the key as wide as the hole): an edge shared by four faces, which a slicer may close either way. | FIXED in `structure.switch_mount` (the key ends 1 mm short of the bolt), before the part is printed; same gate rule |
+| Q11 | MEDIUM | **The switch block's T-nut has to get into a slot that is closed off.** It sits in the −x end bar's top slot between the two SK8s, whose own nuts are in that slot: a slide-in nut does not pass them. | OWNER: a drop-in (roll-in) nut; or take that SK8's two screws out, slide its nuts along, put the block's nut in and re-check that the cart runs free end to end (P13). On the tracker's list |
+| Q12 | HIGH | **A TMC2209 can switch a coil off and stay off.** Its data sheet (rev. 1.09, 6.5, 15.2): in StealthChop, the mode a carrier starts in, "a motor stall or a sudden change in the motor velocity may lead to the driver detecting a short circuit or to a state of automatic current regulation, from which it cannot recover"; the bridge stays off until the driver is disabled and enabled again. The firmware enabled it once and never again. (P18's third test cycled the enable by hand and the drive stayed dead: so this was not all of it, unless the enable does not reach the driver; the bench procedure asks.) | FIXED in `pendulum.ino` (`motorOn`: before every homing and every run the enable goes high for 5 ms, then low, and the motor stands 150 ms). OWNER: SpreadCycle from the start (pcb/README.md, `JP_MS3`), and `DIAG` with a meter when it is dead |
+| Q13 | MEDIUM | **The firmware could not tell a dead drive from a live one.** A stepper has no feedback; in P18's third run the controller went on kicking a drive that had died. The pendulum is the cart's accelerometer: a kick from rest leaves it swinging 6.5° wide (simulated; 4.5° or more at any pivot friction to 2.5 mN m). | FIXED: `KickCheck` in `controller.h` (under 0.3 of that swing 0.6 s after a kick began: `FAULT: a kick, and no swing: the cart is not moving (d)`), checked by `controller_test.cpp` on 12 simulated kicks (a cart giving 0.7 of the kick or more passes, one giving a fifth or none stops) and on the replayed runs; `d` now needs only `c`, nudges the cart 20 mm and prints the swing beside what a cart that follows gives (3.2–5.0°) |
+| Q14 | MEDIUM | **Heat at the motor, and PETG on it.** At 1.0 A peak the -01 winding turns 5.7 W into heat for as long as the driver is on. An estimate, not a measurement: a 34 mm NEMA 17 standing free rises some 50 °C on that. The mount's plate and the pulley's bore are PETG, which creeps from about 70 °C. | OWNER: the motor's case after ten minutes of `r` (a thermometer; or a finger, which can stay on 50 °C and not on 60). Hotter than that: `o` whenever it stands idle, and a fan on it |
+| Q15 | LOW | **The belt is taken 5.6 mm thick; an HTD 8M is 6.0 by the catalogue** (5.6 is the GT2 and CTD belts'). The clamp's jaw takes 5.0 to 6.2. The pulleys' grooves are one 3.02 mm arc, wider than the standard groove: as drawn the tooth sits with 0.34 mm of play each side; printed 0.25 mm tight a side it rides 0.13 mm high (computed). | No change. OWNER: the belt's thickness; the printed pulley's diameter over its teeth (49.6 ±0.2) and the belt lying in its grooves (tracker.md) |
+| Q16 | LOW | **A KP08's insert has two set screws; the printed shaft has one flat.** The second screw bears on the round of a PLA shaft and pushes it off-centre. | DESIGN.md, assembly step 8: tighten the one on the flat; the other only until it touches |
+| Q17 | MEDIUM | **The printed board's weak point is mechanical, not electrical.** Tracks and creepage are ample (every strip at least twice the IPC-2221 width for its current, 30 mW at most in one). What fails is a header held by its solder on foil alone: so the four joints that opened. | FIXED in `scripts/make_pcb.py` (`copper_check` in the DRC). OWNER: [pcb/README.md](pcb/README.md), section 6, `PCB-8`–`PCB-16`: glue the headers, wire along the motor and supply strips, solder the microstep links |
+| Q18 | LOW | **The AS5600 wants the shaft within 0.25 mm of its centre**, not "about 0.5" (ams, for a 6 mm magnet). | FIXED in `params.AS5600` (`axis_tol`), DESIGN.md and the tracker (only if the AS5600 is fitted) |
+| Q19 | LOW | **`tracker.md` said "to print" for every plate** of a machine that is built. `make_tracker.py` opened the file for writing before it read the Status column back from it: every rebuild wiped the one column that is his to edit. | FIXED in `scripts/make_tracker.py` (`main`: read, then write). The column is set from `make_to_print.py`'s list of what he has (its note said all but `switch_mount`): his to correct |
+| Q20 | LOW | **The stepper library was not pinned.** A build took the newest FastAccelStepper, and one firmware variant has 156 bytes of flash left. | FIXED in `firmware/platformio.ini` (2.0.2, the version built and read here) |
+| Q21 | — | **Checked and as designed:** the SK8 and SC8UU, the pulleys' pitch and outside diameters, the encoder's body and shaft, the AS5600's air gap, the tensioner's travel, the interrupts' load, the belt's resonance, braking into the supply (below). | — |
+| Q22 | LOW | **The encoder takes two screws, not three, and M3 × 8, not × 6.** Its lowest hole is level with the bridge's top face, which is in that screw's way; through the 5 mm tower an M3 × 6 holds by two threads. | FIXED in `hardware.option_bolts`, the BOM and DESIGN.md |
+| Q23 | LOW | **The idler saddle has two M5, and the text said four** (from when the bar was taken as a 2040 with two slots). Two are enough: the belt pulls the outer cheek onto the bar. | FIXED in DESIGN.md |
+| Q24 | LOW | **`clamp_jaw`'s file held two loose slivers**, 0.02 mm thick, at its ends. The slicer dropped them (same grams). | FIXED in `structure.clamp_jaw`; same gate rule as Q9 |
+
+### The bought parts against their makers' drawings
+
+| Part | The design takes | Its maker's table | Result |
+|---|---|---|---|
+| SC8UU | 34 × 30 × 22 mm, axis 11 under the top face, holes 18.3 × 23.8 (his calipers), M4 | Samick: W 34, L 30, H 22, h 11, K 18, J 24, M4, 56 g ([bearingsize.info](https://bearingsize.info/catalogue-online/linear-bearings/bearing-sc8uu-samick-obj177997.html)) | as designed; its weight was 40 g (Q5). The thread's depth is not in the table: to measure |
+| SK8 | axis 20 above its foot, 42 wide, 14 along the rod, 32.8 high, 5.5 mm holes 32 apart | the same ([xemstudio.com](https://www.xemstudio.com/objects/sk-shaft-supports/), from the maker's table) | as designed |
+| KP08 | axis 15, holes 42 apart, **M5**, 65 g | Mädler: h 15, e 42, **s1 4.8 mm (M4)**, a 55, w 29, 70 g ([maedlernorthamerica.com](https://maedlernorthamerica.com/partshop/ball-pillow-block-bearing-kp-08-bore-8mm-material-zinc-die-cast-pn-62560800/)) | Q2 |
+| NEMA 17, label 42HB34F08AB | 42.3 square, holes 31, boss 22 × 2, shaft 5 with a flat 4.5 across; **shaft 24**; threads as deep as any screw | 42HB34F08AB-01: the same, but **shaft 20 ±1**, flat 15 long, **M3 4 deep**, 34 long, 0.84 A, 5.75 Ω ([Kjell & Company](https://www.kjell.com/globalassets/mediaassets/735026_90776_datasheet.pdf)); SM-42HB34F08AB: 1.33 A, 2.2 Ω, shaft 21 ([Olimex](https://www.olimex.com/Products/Robot-CNC-Parts/StepperMotors/SM-42HB34F08AB/)) | Q1, Q3, Q4 |
+| HTD 8M, 20 teeth | pitch Ø 50.93, outside Ø 49.56; belt 5.6 thick, teeth 3.38 | 50.93 and 49.56; belt 6.0 high, teeth 3.4 (Pfeifer: [pulleys](https://www.pfeiferindustries.com/documents/(8mm%20HTD)%20Timing%20Belt%20Pulley%20PD%20and%20OD.pdf), [belts](https://www.pfeiferindustries.com/documents/Timing%20Belt%20Tooth%20Profiles%20and%20Pitches.pdf)) | pulleys as designed; the belt's thickness: Q15 |
+| 600 P/R encoder (LPD3806) | 38 mm body, 6 × 13 shaft, 20 × 5 boss, M3 on a 28–32 circle; no weight, no friction | 38–39 mm, 6 × 13, boss 20 × 4.85, M3; 100 g, starting torque to 1.5 mN m, 10 N across the shaft ([maker's listing](https://www.made-in-china.com/showroom/jn-syjm/product-detailtsLnXSdoEaWV/China-Lpd3806-600bm-G5-24c-Ab-Two-Phase-5-24V-600-Pulses-Incremental-Optical-Rotary-Encoder.html), [DFRobot](https://wiki.dfrobot.com/Incremental_Photoelectric_Rotary_Encoder_-_400P_R_SKU__SEN0230)) | it fits; Q5, Q7, Q22 |
+| AS5600 | air gap 1.5, the shaft on the chip "within about 0.5" | gap 0.5–3 mm, within 0.25 mm for a 6 mm magnet ([ams](https://files.seeedstudio.com/wiki/Grove-12-bit-Magnetic-Rotary-Position-Sensor-AS5600/res/Magnetic%20Rotary%20Position%20Sensor%20AS5600%20Datasheet.pdf)) | the gap as designed; Q18 |
+| TMC2209 | MS1 and MS2 high: 1/16; the `MS3` position: `SPREAD` | 1/16 as taken; on BIGTREETECH's V1.2 that position is `PDN` and `SPREAD` is a solder link ([data sheet](https://media.githubusercontent.com/media/slimcdk/esphome-custom-components/master/esphome/components/tmc2209/docs/TMC2209_datasheet_rev1.09.pdf), [schematic](https://github.com/bigtreetech/BIGTREETECH-TMC2209-V1.2)) | Q12; pcb/README.md says which |
+| Limit-switch board; the frame's slot and T-nuts | his calipers for the board and the slot's 5.9 mm; the lever's click 5.5, the slot 6 deep with a 2 mm lip, nuts 4 thick | no drawing: neither maker is known | to measure (tracker.md) |
+
+Every size in this table that he has not measured is in `tracker.md`, "Measure before printing"
+(`scripts/make_tracker.py`), with the parameter it goes into.
+
+Also checked, and kept (Q21; estimates and readings of the code, not measurements). *The
+tensioner:* its sliders travel ±10 mm; the belt's length tolerance, a tape's error on the frame's
+length and pulleys printed 0.2 mm small need about ±3. *The interrupts* (from the Nano build's
+disassembly): the encoder's takes about 250 processor cycles (16 µs), the stepper library's at
+most 182; stacked, about 32 µs, where the fastest steps of a run (14 kHz) come 71 µs apart: no
+encoder count is lost. *Resonance:* the cart on the belt as a spring sits above 100 Hz, the
+control's fastest pole at 5 Hz; the rotor's own resonance (about 20 Hz with the cart's mass on
+it) is crossed near 16 mm/s, where the driver microsteps. *Braking:* a braking cart returns at
+most about 1 W to the supply while the windings turn 5.7 W into heat, so the 19 V does not rise.
+*The force:* the 48 runs need 5.1 N at most and stay inside the 80 % of the motor's curve the
+design relies on, with less in hand than before (Q5). *Thin walls* (every layer of every print
+file, opened by 0.4 mm): none under 0.8 mm, two perimeters, in the three parts still to print; in
+the printed ones only the coupler's two flexures, 0.8 mm by design, and a feather edge at each
+end of the clamp jaw's toothed ridge.
+
+### P18 from the design side
+
+P18 is still open: only the bench closes it. What the design can say, most likely first (an
+analysis, not a diagnosis):
+
+1. **The pulley on the shaft (Q1).** All three tests fit a pulley that turns on its shaft. It
+   grips while the set screw's edge still bites, lets go under hard reversals (the first run: a
+   quarter of the motion, then a tenth, then none), and stays loose until someone tightens it,
+   which would be "the owner's repair" before the third (0.8 of the motion for 0.6 s, then
+   nothing, and still nothing minutes later, enable cycled or not). In the second the cart did
+   not move one count over 2 m of jogs while he saw the motor turn "very slowly, barely": a
+   healthy motor turns 22° for each 10 mm jog, a third of a turn a second. P18 read that as a
+   missing phase; a shaft turning in its pulley looks the same from the cart. It does not fit if
+   the shaft itself stood or only twitched: steps 8 and 17 below tell the two apart.
+2. **The winding (Q3).** The 1.33 A motor at Vref 1.0 V has half the force: it loses steps in
+   every hard stroke (the first test). It cannot explain a drive dead at jog speed.
+3. **The driver's latch (Q12).** One coil off after a stall: the motor buzzes and barely
+   turns. The third test's enable cycle should have cleared it.
+4. **A joint (Q17).** Four have opened already; a motor strip's joint that opens when the header
+   is nudged is a phase that comes and goes.
+5. **The supply.** A laptop brick that trips stays off until unplugged; 19 V across `C1` tells.
+
+Ruled out at the desk: the step timing and the interrupts' load, the belt's resonance, braking
+into the supply, and a plain lack of force (Q21, Q5).
+
+What the firmware now does about it: it stops a run whose kick leaves no swing instead of
+kicking on (Q13); `d` gives a number for "does the cart follow" without homing; the driver is
+re-armed before every homing and run (Q12). None of it has run on the machine.
+
+### Bench procedure for P18
+
+In this order: each step is cheaper than the next, and rules one cause in or out. Write down what
+each shows.
+
+**Power off.**
+
+1. *The winding.* Motor unplugged: the resistance of each coil at its plug. Two pairs of pins
+   read the same and nothing reads across pairs or to the motor's case. About 5.8 Ω: the motor
+   the design counts on. About 2.2 Ω: the other (Q3).
+2. *The coils' paths.* Motor plugged in, the driver in its socket: the same resistance, within
+   0.3 Ω, between the socket's `2B` and `2A` pins and between `1A` and `1B`. More, or a reading
+   that jumps when the motor's plug is nudged: a joint (`PCB-10`).
+3. *The pulley.* The calipers' depth rod down the pulley's bore from its front face to the
+   shaft's tip. The set screw's hole is 12.5 mm down: a tip at 12.5 mm or deeper has no shaft
+   under the screw. With the pulley's back flange 1 mm off the mount's plate the shaft is 33 mm
+   less the reading: 13 mm down is the sheet's 20 mm shaft (Q1), 9 mm the 24 mm one the pulley
+   was drawn for. Leave the set screw in: out, its nut can move in its slot and is out of reach.
+4. *The motor's screws.* Try to rock the motor in its mount; look for a gap under a screw's head
+   (Q4).
+5. *The board:* `PCB-11` and `PCB-13` (continuity of the grounds and the logic supply; no bridge
+   to `VMOT`).
+
+**Power on, nothing moving.**
+
+6. 19 V across `C1`; 4.6 to 5.0 V between the driver's `VDD` (`VIO`) and `GND` pins; Vref 1.00 V
+   on a TMC2209 with the 5.8 Ω motor.
+7. `i`: the switch reads ok, and PRESSED by hand. `m`: the encoder's counts follow the pendulum.
+8. `+` (a jog energises the motor), then push the cart with one finger, a few hundred grams. It
+   stands: the drive holds. It gives in jumps of 3.2 mm (four full steps) under that little: the
+   motor is weak, so current or winding (a hard push always wins: a TMC2209 holds with reduced
+   current). It gives smoothly or scraping while the motor holds: the pulley turns on the shaft
+   (Q1). It rolls freely: the motor is not powered (driver, enable, supply or a joint).
+9. `o`, then push again: now it must roll freely. If it still holds, the enable does not reach
+   the driver, and the firmware cannot re-arm it (Q12).
+10. *The cart's friction*, motor off (`o`): a thread from the cart over the end bar with a bag on
+    it, filled until the cart, once started, keeps moving. Its weight is the friction: the model
+    has 1.8 N (180 g), and the unpowered motor adds its own drag (taken as 0.5 to 0.9 N, usual
+    for its size): about 250 g in all. Over 350 g: the rods (P13), the idler's sleeve (P2) or the
+    belt's tension.
+
+**Tests, in this order.**
+
+11. `c` (pendulum hanging still), then `d`: `nudge swing` inside the range it prints (3.2 to
+    5.0°). Under half the lower figure: the cart does not follow even a short, slow move; go to
+    step 15.
+12. `h`: it homes; the ruler says 234 mm from the switch's click to the middle (half or a quarter
+    or twice: the microstep links, `PCB-12`).
+13. `p`: `steps lost: 0.0 mm` after each of the four strokes. Lost at 100 % or below with the
+    5.8 Ω motor and Vref at 1.00 V: SpreadCycle (Q12), then the pulley (Q1).
+14. `f`, then `t` and `r`, the telemetry saved. If it stops with `FAULT: a kick, and no swing`,
+    the drive has died: touch nothing and go on to step 15.
+
+**With the drive dead** (no power cycle, no hand on the wiring until it is measured):
+
+15. 19 V across `C1`? No: the supply has tripped.
+16. 5 V between the driver's `VDD` and `GND` pins? No: `PCB-11`.
+17. `+`, then push the cart. It holds: the motor has its torque and the fault is after it, so
+    look down the pulley's bore from the front with a torch while jogging: does the shaft's tip
+    turn while the pulley stands (Q1)?
+18. It does not hold: the driver's `EN` pin (0 V after a jog?), then its `DIAG` pin. `DIAG` high:
+    the driver has switched itself off; `o`, then `+`: if that brings it back, it is the latch
+    (Q12), and SpreadCycle is the cure.
+19. `EN` and `DIAG` low and no torque: power off and repeat step 2. An open pair is a joint or the
+    plug (`PCB-10`).
+20. All of it in order: another driver. And write down what brought it back.
+
+After the drive holds through `p` and a run: the motor's temperature (Q14), the `f` test with
+and without the coupler (Q7), and P3, P9–P16's checks as before.
+
+### Printed parts: keep with a rework, or print again
+
+| Part | As printed | Keep it with | Print again? |
+|---|---|---|---|
+| `motor_pulley`, and the front flange glued to it | the set screw 12.5 mm from the back face, on the shaft's tip (Q1) | nothing that lasts: a new hole further back has no nut slot, and a thread cut in PETG creeps on a warm shaft | **yes**, with one `pulley_flange`: `3mf/to_print_kobra_s1.3mf`, bed 1 (32 g, 1.5 h). Measure the shaft first |
+| `pivot_bridge` | 5.5 mm holes and M5 nut pockets for the KP08s (Q2) | M4 × 16 and M4 nuts: an M4 nut turns in an M5 pocket, so hold it with pliers while tightening, or fix it with a drop of CA. Or drill the KP08s' feet to 5.2 mm (zinc, a hand drill) and keep the M5s | no |
+| `motor_mount` | the screws' heads sunk 3.2 mm (Q4) | check that the motor is clamped (step 4). If the screws stop first: file half a millimetre off each tip | no |
+| `electronics_tray` | its M5 heads sunk 2.8 mm (Q8) | a ring under each head: `fixes/tray_spacers_pla.3mf` (four, 0.5 g, 3 minutes); or M5 × 8 | no |
+| `cable_clip` × 3 | the loop on its base along a line (Q9) | a drop of CA where the loop meets the base, if one comes off | no |
+| `carriage_plate` (the red one) | 4.2 mm counterbores (R15) | the shims, as before | no |
+| `coupler` | 1.1 to 1.7 mm of PETG over each nut, two 0.8 mm flexures | its two set screws snug, no more (some 70 N of screw force breaks the wall over a nut, by a bending estimate); never lever on the encoder with it | no |
+| `pivot_shaft` in the KP08s | one flat, two set screws a block (Q16) | the screw on the flat tight, the other only touching | no |
+| `clamp_jaw` | two slivers in its file that the slicer dropped (Q24) | nothing | no |
+
+Still to print: `switch_mount` (bed 2 of the same project, 13 g, 0.6 h), after the tracker's
+measurements for it (Q11).
+
+### What the gate holds now
+
+Still twelve checks. The new rules for the closed solids, the set screw, the KP08s' bolts, the
+motor's screws and the tray's each failed on the design as it was, when tried. `parts`: every print
+file is one closed solid (Q9, Q10, Q24). `clash`: the machine with the sensor that is fitted, and
+the other sensor's parts (Q6). `belt`: the motor's shaft, at both ends of its sheet's tolerance,
+goes 10 mm or more into the pulley; the set screw sits on the flat with its whole end, 2.5 mm or
+more from the tip; the motor's screw heads keep 0.7 mm from the flange (Q1, Q4). `bolts`: a
+T-nut screw takes most of the nut and stops short of the slot's floor; a screw into a bought
+part's blind thread stops short of its end, the depth from `params`; a screw passes the hole of
+the bought part it holds; the fitted sensor's screws (Q2, Q4, Q8, Q22). `firmware`:
+`USE_ENCODER` agrees with `params.SENSOR`; the kick check on simulated kicks (Q6, Q13).
+`make_pcb.py`'s DRC: the copper against each net's current (Q17).
+
+### Left open
+
+- **P18**, until the bench procedure has been run.
+- **The measurements** in `tracker.md`, "Measure before printing": each is a catalogue figure
+  until then. The motor's shaft comes first: the new pulley is drawn for the sheet's 20 mm.
+- **The controller is not retuned** for the heavier cart (Q5): it passes the gate with 0.30 N in
+  hand, and AGENTS.md's rule is that `p` passes on the machine before the controller is touched.
+  If `p` loses steps at 100 % with the drive otherwise healthy, or once the cart's friction is
+  measured (step 10): `tune_controller.py`, which now weighs the real cart (a lower
+  `DRIVE["safety"]` asks it for more force in hand), then `check_unseen.py`.
+- **`pcb/`'s files were not regenerated**: the board's geometry is unchanged, only the DRC grew.
+- **The renders** were re-captured (`scripts/capture.py`, headless Chrome on Linux), all but
+  `11_labelled.png`: in the new capture two of its labels lay on top of each other, and at its
+  scale the changed holes do not show, so the old picture is kept.
+- **The viewer did not draw the encoder's two screws or the coupler's** (it drew every screw in
+  `assembly.json` with the AS5600). Closed the same day with the viewer's move to the shared viewer
+  standard: `make_viewer.py` passes `hardware.option_bolts()` and `params.SENSOR`, and the viewer
+  starts on the fitted sensor and switches both sets of screws with its sensor switch. Its gate
+  pills and counts now come from `viewer/gate.json`, which the gate writes; they were typed in.
+- **G-code:** the files changed here were sliced with Anycubic Slicer Next 2.0.0.7 on Linux; of
+  the rest, all but one plate (`pla_1_carriage_plate`, already 2.0.0.7) with 2.0.0.3 (SLICING.md).

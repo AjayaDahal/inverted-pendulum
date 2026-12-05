@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/OrbitControls.js';
 import { STLLoader } from 'three/addons/STLLoader.js';
+import { initKit } from './kit/kit.js';
 
 const $ = id => document.getElementById(id);
 const qs = new URLSearchParams(location.search);
@@ -118,7 +119,10 @@ const boltMat = mat(0x7c8591, true), nutMat = mat(0x98a2b0, true);
 const boltG = { frame: new THREE.Group(), cart: new THREE.Group(), pendulum: new THREE.Group(), motor_pulley: new THREE.Group() };
 frameG.add(boltG.frame); cartG.add(boltG.cart); pendG.add(boltG.pendulum); motorG.add(boltG.motor_pulley);
 const Y_AX = new THREE.Vector3(0, 1, 0);
-for (const b of man.bolts) {
+// The screws of the sensor that is fitted (manifest.sensor) are in option_bolts; the AS5600's are in bolts.
+const AS5600_PARTS = ['magnet_cap', 'magnet', 'as5600', 'as5600_mount'];
+const as5600Bolts = [], encoderBolts = [];
+for (const b of [...man.bolts, ...(man.option_bolts || []).map(x => ({ ...x, option: true }))]) {
   const u = new THREE.Vector3(...b.u), p0 = new THREE.Vector3(...b.p0), d = parseFloat(b.size.slice(1));
   const g = new THREE.Group(); g.position.copy(p0); g.quaternion.setFromUnitVectors(Y_AX, u);
   const shank = new THREE.Mesh(new THREE.CylinderGeometry(d / 2, d / 2, b.length, 14), boltMat);
@@ -129,7 +133,9 @@ for (const b of man.bolts) {
   if (b.tnut) { const n = new THREE.Mesh(new THREE.BoxGeometry(10, 4, 6), nutMat); n.position.y = b.length - 1; g.add(n); }
   g.userData = { label: `${b.size} x ${b.length} — ${b.note}`, name: b.name, kind: 'fastener' };
   shank.userData = head.userData = g.userData; pickable.push(shank, head);
-  (boltG[b.group] || boltG.frame).add(g);
+  (boltG[b.group.replace(/_opt$/, '')] || boltG.frame).add(g);
+  if (b.option) encoderBolts.push(g);
+  else if (b.name.startsWith('as5600_')) as5600Bolts.push(g);
 }
 
 // v0 as-built + findings
@@ -203,7 +209,8 @@ function loadPCB() {
 // ---- state & views
 const S = {
   x: 0, t: 0, burst: 0, burstTo: 0, play: false, playT: 0,
-  labels: false, xray: false, section: false, v0: false,
+  labels: true, xray: false, section: false, cut: 'belt', v0: false,
+  colour: 'reference', hidden: new Set(), isolated: null, hiddenLabels: new Set(),
   plates: false, plateOnly: null, pcb: false,
   pcbFlip: 0, pcbFlipTo: 0, jigExplode: 1, jigExplodeTo: 1,
   selected: null,
@@ -258,6 +265,42 @@ function applyLook() {
   frameG.traverse(toggleXray); shared.traverse(toggleXray);
 }
 
+// Color modes and hidden / isolated parts act on the part's holder group, so the optional-part switches keep theirs
+const MATERIAL_COLOURS = { pla: 0xf59f00, petg: 0x228be6, hw: 0x868e96 };
+const GROUP_COLOURS = {
+  frame: 0x5c6b82, cart: 0xf04d10, pendulum: 0x12b886, motor_pulley: 0xf59f00, pulleys_m: 0xf59f00,
+  idler_pulley: 0x228be6, pulleys_i: 0x228be6, belt: 0x343a40,
+};
+const partKey = u => u.part || u.name;
+function applyParts() {
+  const sel = S.selected ? partKey(S.selected) : null;
+  for (const g of Object.values(boltG)) g.visible = $('bolts').checked && !S.isolated;
+  for (const m of pickable) {
+    const u = m.userData, key = partKey(u);
+    if (u.kind === 'fastener') continue;
+    m.parent.visible = !S.hidden.has(key) && (!S.isolated || S.isolated === key);
+    const hex = S.colour === 'material' ? MATERIAL_COLOURS[u.material || 'hw']
+      : S.colour === 'group' ? (GROUP_COLOURS[u.group.replace(/_opt$/, '')] ?? 0x868e96)
+        : new THREE.Color(u.colour).getHex();
+    m.material.color.setHex(hex);
+    m.material.emissive.setHex(key === sel ? 0x5c1d05 : 0x000000);
+  }
+  document.querySelectorAll('#part-list .item-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.name === sel);
+    b.classList.toggle('dim', S.hidden.has(b.dataset.name));
+  });
+}
+function setCut(key) {
+  S.section = key !== 'none';
+  if (S.section) {
+    S.cut = key;
+    if (key === 'rail') section.set(new THREE.Vector3(-1, 0, 0), 0);
+    else section.set(new THREE.Vector3(0, 1, 0), 0);
+  }
+  $('section-sel').value = S.section ? S.cut : 'none';
+  applyLook(); showMode();
+}
+
 function showMode() {
   v1.visible = !S.v0 && !S.plates && !S.pcb;
   v0.visible = S.v0 && !S.plates && !S.pcb;
@@ -278,24 +321,17 @@ function showMode() {
   $('eyebrow').textContent = S.pcb ? 'COPPER-TAPE PCB + 2-STAGE JIG' : (S.plates ? 'KOBRA S1 PRINT PLATES' : (S.v0 ? 'AS-BUILT AUDIT (v0)' : 'INVERTED PENDULUM v1.1 / BELT-DRIVEN CART-POLE'));
 }
 
-// ---- Tabs & Model views UI
-const TABS = [
-  ['model', 'Model'], ['parts', 'Parts'], ['control', 'Control'],
-  ['print', 'Plates'], ['pcb', 'PCB & Jig'], ['checklist', 'Checklist'],
-  ['twin', '⚡ Digital Twin (Live Serial)', true]
-];
-const tabsEl = $('tabs');
-function openTab(id) {
-  tabsEl.querySelectorAll('button').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
-  for (const [k] of TABS) $(k).hidden = k !== id;
-}
-TABS.forEach(([id, label, wide], idx) => {
-  const b = document.createElement('button'); b.type = 'button'; b.dataset.tab = id; b.textContent = label;
-  if (idx === 0) b.className = 'active';
-  if (wide) b.classList.add('tab-wide');
-  b.onclick = () => openTab(id);
-  tabsEl.appendChild(b);
+// ---- Shared chrome (Viewer Standard v1): tabs, header tools, shortcuts, collapsible panel
+const kit = initKit({
+  project: 'inverted-pendulum',
+  title: 'Inverted Pendulum v1.1',
+  canvas: renderer.domElement,
+  overlay,
+  render: () => renderer.render(scene, camera),
+  tabs: ['model', 'parts', 'checks', 'print', ['pcb', 'PCB & Jig'], 'renders', 'checklist', ['twin', 'Digital Twin']],
+  onTab: id => { if (id !== 'renders' && id !== 'pcb') closeMedia(); },
 });
+const openTab = id => kit.showTab(id);
 
 const VIEW_BTNS = [
   ['iso', '3-D Iso'], ['front', 'Front'], ['side', 'End (+x)'], ['top', 'Top'],
@@ -305,28 +341,55 @@ const VIEW_BTNS = [
 VIEW_BTNS.forEach(([k, label]) => {
   const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
   b.onclick = () => {
-    S.v0 = S.plates = S.pcb = false; showMode();
+    S.v0 = S.plates = S.pcb = false; $('v0').checked = false; showMode();
     frameView(VIEWS[k], camera.aspect);
   };
   $('views').appendChild(b);
 });
+[['reference', 'Reference'], ['material', 'PLA / PETG / Hardware'], ['group', 'By Assembly Group']].forEach(([k, label], i) => {
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = label;
+  if (i === 0) b.className = 'active';
+  b.onclick = () => {
+    S.colour = k;
+    $('colors').querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b));
+    applyParts();
+  };
+  $('colors').appendChild(b);
+});
 
 // ---- Inspector HUD & callouts
+function plateOf(key) { return man.plates.findIndex(pl => pl.items.some(x => x.part === key)); }
 function inspect(u) {
-  S.selected = u;
-  const hud = $('inspect-hud');
-  if (!u) { hud.hidden = true; return; }
-  hud.hidden = false;
-  const meta = [
-    u.material ? `<span>Material</span><span>${u.material.toUpperCase()}</span>` : '',
-    u.grams ? `<span>Mass</span><span>${u.grams} g</span>` : '',
-    u.minutes ? `<span>Print time</span><span>${Math.round(u.minutes)} min</span>` : '',
-    u.qty > 1 ? `<span>Quantity</span><span>${u.qty}</span>` : '',
-  ].filter(Boolean).join('');
-  hud.innerHTML = `<div class="hud-top"><strong>${u.label || u.name}</strong><button id="hud-x" class="hud-btn">✕</button></div>`
-    + (meta ? `<div class="hud-grid">${meta}</div>` : '')
-    + `<div class="hud-actions"><button id="hud-hide" class="hud-btn">Close</button></div>`;
-  $('hud-x').onclick = $('hud-hide').onclick = () => inspect(null);
+  S.selected = u || null;
+  if (!u) S.isolated = null;
+  applyParts();
+  if (!u) { kit.inspector(null); return; }
+  if (u.kind === 'fastener') {
+    kit.inspector({ name: u.name.replace(/_/g, ' '), sub: 'fastener', pill: ['HW', ''], note: u.label, onAction: () => inspect(null) });
+    return;
+  }
+  const key = partKey(u);
+  const rows = [];
+  if (u.material) rows.push(['Material', u.material.toUpperCase()]);
+  if (u.grams) rows.push(['Mass', `<strong>${u.grams} g</strong>`]);
+  if (u.minutes) rows.push(['Print time', `${Math.round(u.minutes)} min`]);
+  if (u.qty > 1) rows.push(['Quantity', `×${u.qty}`]);
+  kit.inspector({
+    name: u.label || u.name,
+    sub: u.material ? `${u.name} · printed · ${u.group.replace(/_/g, ' ')}` : `${u.name} · existing hardware · ${u.group.replace(/_/g, ' ')}`,
+    pill: u.material ? [u.material.toUpperCase(), u.material === 'pla' ? 'hold' : 'info'] : ['HW', ''],
+    rows,
+    isolated: S.isolated === key,
+    canHide: true,
+    canBed: plateOf(key) >= 0,
+    downloads: [['STL', u.url]],
+    onAction: act => {
+      if (act === 'close') inspect(null);
+      else if (act === 'isolate') { S.isolated = S.isolated === key ? null : key; inspect(u); }
+      else if (act === 'hide') { S.hidden.add(key); $('show-all-btn').checked = false; inspect(null); }
+      else if (act === 'bed') { const i = plateOf(key); inspect(null); openTab('print'); showPlate(man.plates[i], i); }
+    },
+  });
 }
 
 const LABELS = {
@@ -344,9 +407,9 @@ function labelList() {
   const out = [];
   for (const m of pickable) {
     const n = m.userData && m.userData.name;
-    if (!n || !LABELS[n] || !m.visible) continue;
+    if (!n || !LABELS[n] || !m.visible || !m.parent.visible) continue;
     const b = new THREE.Box3().setFromObject(m);
-    out.push([b.getCenter(new THREE.Vector3()), LABELS[n]]);
+    out.push([b.getCenter(new THREE.Vector3()), LABELS[n], m.userData]);
   }
   return out;
 }
@@ -366,6 +429,47 @@ function drawLabels(ctx, w, h, s = 1, clear = true) {
     ctx.fillStyle = S.v0 ? '#ff8787' : '#ecf1f8'; ctx.fillText(text, bx + 5 * s, by + th / 2);
     ctx.fillStyle = S.v0 ? '#e03131' : '#f04d10'; ctx.beginPath(); ctx.arc(x, y, 2.5 * s, 0, 7); ctx.fill();
   }
+}
+
+// Interactive labels: the standard pills with leader lines (drawLabels above paints the same list into captures)
+const pills = new Map();
+function updateCallouts() {
+  const w = overlay.width, h = overlay.height;
+  octx.clearRect(0, 0, w, h);
+  const live = new Set(), placed = [];
+  for (const [p, text, u] of ($('media').hidden ? labelList() : [])) {
+    if (S.hiddenLabels.has(text)) continue;
+    const q = p.clone().project(camera);
+    if (q.z > 1) continue;
+    const x = (q.x + 1) / 2 * w, y = (1 - q.y) / 2 * h;
+    let el = pills.get(text);
+    if (!el) {
+      el = document.createElement('div');
+      el.innerHTML = '<span></span><span class="x-btn" title="Hide this label">×</span>';
+      el.firstChild.textContent = text;
+      calloutLayer.appendChild(el);
+      pills.set(text, el);
+    }
+    el.className = `callout-pill${S.v0 ? ' finding' : ''}${u && S.selected && partKey(u) === partKey(S.selected) ? ' active' : ''}`;
+    el.onclick = e => {
+      if (e.target.classList.contains('x-btn')) { S.hiddenLabels.add(text); el.style.display = 'none'; }
+      else if (u) inspect(u);
+    };
+    el.style.display = 'inline-flex';
+    const tw = el.offsetWidth, th = el.offsetHeight;
+    let bx = Math.max(tw / 2 + 6, Math.min(w - tw / 2 - 6, x + 16 + tw / 2)), by = Math.max(th / 2 + 58, y - 22);
+    for (let k = 0; k < 14 && placed.some(r => Math.abs(bx - r[0]) < (tw + r[2]) / 2 + 3 && Math.abs(by - r[1]) < (th + r[3]) / 2 + 2); k++) by -= th + 3;
+    placed.push([bx, by, tw, th]);
+    el.style.left = `${bx}px`; el.style.top = `${by}px`;
+    live.add(text);
+    const on = el.classList.contains('active');
+    octx.strokeStyle = on ? '#f04d10' : (S.v0 ? 'rgba(255,135,135,.7)' : 'rgba(180,198,224,.55)');
+    octx.lineWidth = on ? 1.8 : 1.1;
+    octx.beginPath(); octx.moveTo(x, y); octx.lineTo(bx, by); octx.stroke();
+    octx.fillStyle = on ? '#f04d10' : (S.v0 ? '#e03131' : '#ecf1f8');
+    octx.beginPath(); octx.arc(x, y, on ? 3.5 : 2.5, 0, 7); octx.fill();
+  }
+  for (const [text, el] of pills) if (!live.has(text)) el.style.display = 'none';
 }
 
 // ---- Parts list tab
@@ -400,10 +504,10 @@ function renderParts() {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'item-btn';
     const tag = it.material ? `<span class="pill ${it.material === 'pla' ? 'hold' : 'info'}">${it.material.toUpperCase()}</span>` : '<span class="pill">HW</span>';
     b.innerHTML = `<span>${it.label || it.name}</span>${tag}`;
-    b.onclick = () => {
-      inspect(it);
-      $('detail').innerHTML = `<strong>${it.label || it.name}</strong><br>${it.material ? `Material: ${it.material.toUpperCase()}` : 'Existing hardware'}${it.grams ? ` · ${it.grams} g` : ''}${it.minutes ? ` · ${Math.round(it.minutes)} min` : ''}`;
-    };
+    b.dataset.name = partKey(it);
+    if (S.selected && partKey(S.selected) === partKey(it)) b.classList.add('active');
+    if (S.hidden.has(partKey(it))) b.classList.add('dim');
+    b.onclick = () => inspect(S.selected && partKey(S.selected) === partKey(it) ? null : it);
     $('part-list').appendChild(b);
   }
 }
@@ -421,10 +525,19 @@ const rows = [
   ['Controller rate', '200 Hz (FastAccelStepper)'],
 ];
 $('headline-dl').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
-for (const g of ['parts', 'bed', 'overhang', 'air', 'clash', 'travel', 'pendulum', 'belt', 'bolts', 'sim', 'firmware', 'files']) {
-  const s = document.createElement('span'); s.className = 'pill pass'; s.textContent = `${g} PASS`;
+// The gate's own record of its last run (scripts/check_parts.py writes viewer/gate.json): nothing typed in here
+const gate = await fetch('gate.json', { cache: 'no-store' }).then(r => {
+  if (!r.ok) throw new Error(`gate.json did not load (HTTP ${r.status}): run python scripts/check_parts.py`);
+  return r.json();
+});
+for (const c of gate.checks) {
+  const s = document.createElement('span'); s.className = `pill ${c.ok ? 'pass' : 'fail'}`; s.textContent = `${c.name} ${c.ok ? 'PASS' : 'FAIL'}`;
   $('gate-summary').appendChild(s);
 }
+$('gate-count').textContent = `${gate.passed} / ${gate.total}${gate.full ? '' : ' without the G-code checks'}`;
+$('hdr-summary').textContent += ` · Gate ${gate.passed}/${gate.total}${gate.failed.length ? ' FAILING' : ''}`;
+document.querySelector('.aside-head small').textContent =
+  `PENDULUM v1.1 / GATE ${gate.passed}/${gate.total} ${gate.failed.length ? 'FAILING' : (gate.full ? 'VERIFIED' : 'PARTIAL RUN')}`;
 
 // ---- Live Serial Digital Twin (Web Serial + Local Bridge + Virtual Arduino Demo)
 const TWIN = {
@@ -829,23 +942,26 @@ RENDERS.forEach(([src, title]) => {
 });
 
 // ---- Plates tab
+const plateTime = pl => (pl.grams ? `${Math.round(pl.grams)} g · ${(pl.minutes / 60).toFixed(1)} h` : 'not sliced');
+function showPlate(pl, i) {
+  S.plates = true; S.v0 = S.pcb = false; S.plateOnly = pl.name; $('v0').checked = false;
+  showMode();
+  const pg = plateGroups.get(pl.name);
+  frameView({ name: pl.name, dir: V(0, -0.35, 1), up: V(0, 1, 0), c: V(pg.cx, pg.cy, 0), r: 165 }, camera.aspect);
+  $('plate-banner-text').textContent = `Plate ${i + 1}: ${pl.name} (${pl.material.toUpperCase()}, ${plateTime(pl)})`;
+  $('plate-download').href = `../3mf/s1_${pl.material}_plates/${pl.name}.3mf`;
+  document.querySelectorAll('#plates .item-btn').forEach((b, k) => b.classList.toggle('active', k === i));
+}
 man.plates.forEach((pl, i) => {
   const b = document.createElement('button'); b.type = 'button'; b.className = 'item-btn';
-  const t = pl.grams ? `${Math.round(pl.grams)} g · ${(pl.minutes / 60).toFixed(1)} h` : 'not sliced';
   const badge = `<span class="pill ${pl.material === 'pla' ? 'hold' : 'info'}">${pl.material.toUpperCase()}</span>`;
-  b.innerHTML = `<span>${i + 1}. ${pl.name}${pl.option ? ' (opt)' : ''}<br><small class="muted">${t}</small></span>${badge}`;
-  b.onclick = () => {
-    S.plates = true; S.v0 = S.pcb = false; S.plateOnly = pl.name;
-    showMode();
-    const pg = plateGroups.get(pl.name);
-    frameView({ name: pl.name, dir: V(0, -0.35, 1), up: V(0, 1, 0), c: V(pg.cx, pg.cy, 0), r: 165 }, camera.aspect);
-    $('plate-banner-text').textContent = `Plate ${i + 1}: ${pl.name} (${pl.material.toUpperCase()}, ${t})`;
-    $('plate-download').href = `../3mf/s1_${pl.material}_plates/${pl.name}.3mf`;
-  };
+  b.innerHTML = `<span>${i + 1}. ${pl.name}${pl.option ? ' (opt)' : ''}<br><small class="muted">${plateTime(pl)}</small></span>${badge}`;
+  b.onclick = () => showPlate(pl, i);
   $('plates').appendChild(b);
 });
 $('exit-plate').onclick = $('back-3d-print').onclick = $('back-3d-pcb').onclick = () => {
-  S.plates = S.pcb = S.v0 = false; S.plateOnly = null; showMode(); frameView(VIEWS.iso, camera.aspect);
+  S.plates = S.pcb = S.v0 = false; S.plateOnly = null; $('v0').checked = false; showMode(); frameView(VIEWS.iso, camera.aspect);
+  document.querySelectorAll('#plates .item-btn').forEach(b => b.classList.remove('active'));
 };
 
 // ---- Media / Guide iframe modal
@@ -866,7 +982,7 @@ function closeMedia() {
   $('media').hidden = true;
   $('studio-img').removeAttribute('src');
 }
-$('media-close').onclick = closeMedia;
+$('media-close').onclick = $('back-3d').onclick = closeMedia;
 document.querySelectorAll('.pcb-thumb').forEach(img => {
   img.onclick = () => showMediaImg(img.getAttribute('src'), img.dataset.title);
 });
@@ -930,6 +1046,7 @@ function renderChecklist() {
     box.appendChild(head); box.appendChild(body); list.appendChild(box);
   });
   $('chk-count').textContent = `${done} / ${total} verified`;
+  kit.setTabBadge('checklist', `${done}/${total}${flagged ? ` · ${flagged}?` : ''}`);
   $('chk-progress-bar').style.width = `${Math.round(done / total * 100)}%`;
   $('chk-flagged-count').hidden = !flagged;
   $('chk-flagged-count').textContent = `${flagged} flagged`;
@@ -957,30 +1074,27 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 
-$('collapse').onclick = () => {
-  const main = document.querySelector('main');
-  const collapsed = main.classList.toggle('collapsed');
-  $('collapse').textContent = collapsed ? 'Show' : 'Hide';
-  $('collapse').setAttribute('aria-expanded', String(!collapsed));
-  setTimeout(resize, 20);
-};
 $('x').oninput = e => { S.play = false; $('play').classList.remove('active'); setPose(+e.target.value, S.t); };
 $('t').oninput = e => { S.play = false; $('play').classList.remove('active'); setPose(S.x, +e.target.value); };
 $('play').onclick = () => { S.play = !S.play; S.playT = 0; $('play').classList.toggle('active', S.play); };
 $('hang').onclick = () => { S.play = false; $('play').classList.remove('active'); setPose(S.x, 180); };
-$('explode').oninput = e => { S.burstTo = e.target.value / 100; $('explode-val').textContent = `${e.target.value}%`; };
+$('explode').oninput = e => { S.burstTo = e.target.value / 100; $('amount').textContent = `${e.target.value}%`; };
 $('labels').onchange = e => { S.labels = e.target.checked; showMode(); };
 $('quick-labels').onclick = () => { S.labels = !S.labels; showMode(); };
 $('xray').onchange = e => { S.xray = e.target.checked; applyLook(); showMode(); };
-$('section').onchange = e => { S.section = e.target.checked; applyLook(); showMode(); };
-$('bolts').onchange = e => { const on = e.target.checked; for (const g of Object.values(boltG)) g.visible = on; };
-$('opt').onchange = e => {
-  const on = e.target.checked;
-  for (const m of optional) m.visible = on;
-  for (const m of pickable) {
-    if (['magnet_cap', 'magnet', 'as5600', 'as5600_mount'].includes(m.userData.name)) m.visible = !on;
-  }
-};
+$('section-sel').onchange = e => setCut(e.target.value);
+$('spin').onchange = e => { controls.autoRotate = e.target.checked; };
+$('show-all-btn').onchange = e => { if (e.target.checked) { S.hidden.clear(); S.isolated = null; applyParts(); } };
+$('bolts').onchange = () => applyParts();
+// The angle sensor: the 600 P/R optical encoder with its coupler, or the AS5600 with its magnet
+function setSensor(encoder) {
+  $('opt').checked = encoder;
+  for (const m of optional) m.visible = encoder;
+  for (const m of pickable) if (AS5600_PARTS.includes(m.userData.name)) m.visible = !encoder;
+  for (const g of encoderBolts) g.visible = encoder;
+  for (const g of as5600Bolts) g.visible = !encoder;
+}
+$('opt').onchange = e => setSensor(e.target.checked);
 $('v0').onchange = e => { S.v0 = e.target.checked; S.plates = S.pcb = false; showMode(); frameView(VIEWS.iso, camera.aspect); };
 
 async function togglePCB(forceOn) {
@@ -996,12 +1110,18 @@ $('jig-explode').onclick = () => { S.jigExplodeTo = S.jigExplodeTo ? 0 : 1; $('j
 $('pcb-guide-btn').onclick = openGuide;
 
 $('reset').onclick = () => {
-  S.v0 = S.plates = S.pcb = S.labels = S.xray = S.section = S.play = false;
-  S.plateOnly = null; S.burst = S.burstTo = 0;
-  $('explode').value = 0; $('explode-val').textContent = '0%';
-  $('xray').checked = $('section').checked = $('v0').checked = false;
+  S.v0 = S.plates = S.pcb = S.xray = S.section = S.play = false;
+  S.labels = true; S.plateOnly = null; S.burst = S.burstTo = 0;
+  S.hidden.clear(); S.hiddenLabels.clear(); S.isolated = null; S.selected = null;
+  controls.autoRotate = false;
+  $('explode').value = 0; $('amount').textContent = '0%';
+  $('section-sel').value = 'none';
+  $('xray').checked = $('spin').checked = $('v0').checked = false;
+  $('show-all-btn').checked = $('bolts').checked = true;
   $('play').classList.remove('active');
-  applyBurst(); applyLook(); showMode(); setPose(0, 0); frameView(VIEWS.iso, camera.aspect);
+  document.querySelectorAll('#plates .item-btn').forEach(b => b.classList.remove('active'));
+  kit.inspector(null);
+  applyBurst(); applyLook(); applyParts(); showMode(); setPose(0, 0); frameView(VIEWS.iso, camera.aspect);
 };
 
 // Raycaster hover & click
@@ -1023,9 +1143,13 @@ renderer.domElement.addEventListener('pointermove', e => {
     tip.textContent = (u.label || u.name) + (u.material ? ` — ${u.material.toUpperCase()}` : '') + (u.grams ? `, ${u.grams} g` : '');
   } else tip.hidden = true;
 });
+let downAt = null;
+renderer.domElement.addEventListener('pointerdown', e => { downAt = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerleave', () => { tip.hidden = true; });
 renderer.domElement.addEventListener('click', e => {
+  if (downAt && Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5) return;   // an orbit drag, not a click
   const hit = hitAt(e);
-  if (hit) inspect(hit.object.userData);
+  if (hit) inspect(S.selected && partKey(S.selected) === partKey(hit.object.userData) ? null : hit.object.userData);
 });
 addEventListener('keydown', e => {
   if (e.key === 'Escape') {
@@ -1044,7 +1168,11 @@ const simAt = t => {
   return [tr.x_mm[i], tr.theta_deg[i]];
 };
 
-setPose(0, 0); applyBurst(); showMode(); frameView(VIEWS.iso, camera.aspect);
+// Starts on the sensor that is fitted (scripts/params.py, SENSOR). Captures keep the AS5600, as the renders'
+// captions describe it (scripts/capture.py).
+setSensor(!capture && man.sensor === 'encoder');
+setPose(0, 0); applyBurst(); applyParts(); showMode(); frameView(VIEWS.iso, camera.aspect);
+kit.ready();
 
 // ---- capture mode preserved for scripts/capture.py
 async function post(path, blob) { await fetch(path, { method: 'POST', body: blob }); }
@@ -1112,6 +1240,6 @@ if (capture) {
       setPose(S.x + (tx - S.x) * k, ((S.t + dTh * k + 180) % 360 + 360) % 360 - 180);
       if (TWIN.scopeDirty) { drawTwinScope(); TWIN.scopeDirty = false; }
     } else if (S.play) { S.playT += dt; if (S.playT > tr.t[tr.t.length - 1]) S.playT = 0; const [x, t] = simAt(S.playT); setPose(x, t); }
-    controls.update(); renderer.render(scene, camera); drawLabels(octx, overlay.width, overlay.height, 1);
+    controls.update(); renderer.render(scene, camera); updateCallouts();
   });
 }

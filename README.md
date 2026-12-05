@@ -21,8 +21,9 @@
 </div>
 
 A NEMA 17 pulls a printed carriage along two 8 mm rods with a closed HTD 8M belt. On the carriage, a
-300 mm pendulum turns on a printed 8 mm shaft in two KP08 pillow blocks, in front of the frame, and an
-AS5600 reads its angle. The controller swings it up from hanging and balances it upright.
+300 mm pendulum turns on a printed 8 mm shaft in two KP08 pillow blocks, in front of the frame, and a
+600 P/R optical encoder (or an AS5600) reads its angle. The controller swings it up from hanging and
+balances it upright.
 
 The machine as built (frame, rods, bearings, motor, belt, sensors and boards) is kept: this
 design fixes its belt drive and adds the structure it was missing, so nothing new has to be
@@ -32,7 +33,10 @@ cart's travel, the pendulum's full turn, the belt's plane and tension range, eve
 length, a control simulation and the G-code itself. The controller is also the firmware's:
 the gate replays simulated runs through its C++ and requires the same commands. The gate runs
 on every push. A premortem ([`REPORT.md`](REPORT.md#premortem-how-it-could-still-fail)) lists what
-could still make the machine fail, and what was changed or must be checked for each.
+could still make the machine fail, and what was changed or must be checked for each; a second,
+independent one checked the bought parts against their makers' drawings and gives the bench
+procedure for the drive, which still dies in the run on the machine
+([2026-12-04](REPORT.md#2026-12-04-independent-premortem-q1q24)).
 
 ## At a glance
 
@@ -42,11 +46,11 @@ could still make the machine fail, and what was changed or must be checked for e
 | **Frame** | The owner's frame of 25.5 mm square profile, 686 × 193 × 319 mm, from his measuring photos, tape and calipers ([measured](DESIGN.md#measure-first)) |
 | **Travel** | ±238 mm to the hard stops, −x origin switch at −234 mm, firmware keeps to ±228 mm |
 | **Drive** | NEMA 17, his closed HTD 8M 20 mm belt on two printed 20-tooth pulleys spaced for it: 160 mm per turn, 20 steps/mm |
-| **Pendulum** | 300 mm PLA arm, 73 g, turns a full circle in front of the frame at any cart position |
-| **Sensor** | AS5600 magnetic encoder on the shaft's end, or a 600 P/R optical encoder |
+| **Pendulum** | 300 mm PLA arm, 75 g, turns a full circle in front of the frame at any cart position |
+| **Sensor** | A 600 P/R optical encoder on a printed coupler (the one fitted), or an AS5600 magnetic encoder on the shaft's end |
 | **Control** | Kick, energy swing-up, catch, then LQR with integral action: upright in about 4 s from hanging, in simulation |
 | **Electronics** | Your stepper driver at 1.0 A (his motor is rated 0.8 A) and 19 V; an Arduino Uno / Nano or ESP32 runs [`firmware/pendulum`](firmware/pendulum), the simulated controller line for line |
-| **Prints** | 22 part files on 7 Kobra S1 plates, no supports: PLA 367 g, PETG 234 g, about 24 h |
+| **Prints** | 22 part files on 7 Kobra S1 plates, no supports: PLA 367 g, PETG 235 g, about 24 h |
 | **To buy** | Nothing: the machine's own parts plus plain M3/M4/M5 screws and T-nuts |
 
 Exact numbers: [`DESIGN.md`](DESIGN.md#key-numbers). Plates, masses and times:
@@ -76,7 +80,7 @@ runs and how to tension it: [`DESIGN.md`](DESIGN.md#how-the-belt-runs-now).
 <tr>
 <td width="50%"><img src="renders/anim_swingup.gif" alt="Simulated swing-up: the cart pumps energy into the pendulum, which rises to upright and balances"><br>
 <b>Swing-up.</b> The simulated controller kicks the pendulum, pumps it up from hanging and
-catches it upright; the cart stays within ±146 mm (±191 mm over 48 runs with the model
+catches it upright; the cart stays within ±147 mm (±188 mm over 48 runs with the model
 off, slow reactions, pivot friction and a push).</td>
 <td width="50%"><img src="renders/anim_burst.gif" alt="Burst view: every part moves out along the way it goes together"><br>
 <b>Burst view.</b> Every part moves out along the way it goes together.</td>
@@ -137,7 +141,9 @@ branch → `main`, `/ (root)`*); the root `index.html` opens `viewer/`.
 2. **Print** from `3mf/to_print_kobra_s1.3mf`: one project with only the parts still to print
    (filament 1 PLA in blue, 2 PETG in orange, one material per bed: the PETG beds first, then the
    PLA ones; no part needs supports). It leaves out what you keep
-   and takes one sensor's parts: set `HAVE`, `MAYBE` and `SENSOR` in `scripts/make_to_print.py`.
+   and takes one sensor's parts: set `TO_PRINT` and `MAYBE` in `scripts/make_to_print.py` and
+   `SENSOR` in `scripts/params.py`. Measure first what `tracker.md` lists under "Measure before
+   printing".
    Every part: `3mf/complete_project_kobra_s1.3mf`, the six plates in print order in one project
    with the same two filaments ([`tracker.md`](tracker.md), [`SLICING.md`](SLICING.md)). Before
    printing: [`REPORT.md`](REPORT.md#printing-audit-and-premortem) (how the prints could fail and
@@ -146,8 +152,9 @@ branch → `main`, `/ (root)`*); the root `index.html` opens `viewer/`.
    and tensioner, carriage, clamp, tension, pivot (its bearings freed: the pivot's friction decides
    how still it balances), sensor, switches.
 4. **Run**: load [`firmware/pendulum`](firmware/pendulum) (Arduino Uno / Nano or ESP32) and follow
-   the first power-on in [`DESIGN.md`](DESIGN.md#electronics-and-firmware): homing, calibration, a
-   direction test, the pivot's friction test, then swing-up and balance.
+   the first power-on in [`DESIGN.md`](DESIGN.md#electronics-and-firmware): calibration, a
+   direction test that also tells whether the cart follows, homing, the drive test, the pivot's
+   friction test, then swing-up and balance.
 
 ## Rebuild and check
 
@@ -159,7 +166,8 @@ python scripts/build_all.py        # rebuild, re-slice, re-simulate and verify e
 python scripts/capture.py          # re-render renders/ (headless Edge or Chrome)
 ```
 
-`build_all.py` needs Anycubic Slicer Next 2.0.0.3: set `PENDULUM_SLICER` if it is not at the
+`build_all.py` needs Anycubic Slicer Next (2.0.0.3 on Windows; 2.0.0.7 on Linux sliced the files
+changed on 2026-12-04: [`SLICING.md`](SLICING.md)): set `PENDULUM_SLICER` if it is not at the
 default Windows path, or pass `--no-slice` to rebuild without slicing.
 
 ## Repository (Mach-X layout)
@@ -180,5 +188,5 @@ default Windows path, or pass `--no-slice` to rebuild without slicing.
 | `parts/` | STLs (assembly, print-ready, bought parts, as built), the STEP, `assembly.json`, `sim.json` |
 | `3mf/`, `gcode/` | the slicer projects and their G-code |
 | `slicer_profiles/` | Kobra S1 printer, process and filament settings |
-| `viewer/` | the offline Mach-X three.js Engineering Inspector (`vendor/`, `app.js`, `style.css`, `pcb_guide.html`) |
+| `viewer/` | the offline three.js engineering viewer on the shared viewer standard (`kit/`, `vendor/`, `app.js`, `style.css`, `pcb_guide.html`, `gate.json` written by the gate) |
 | `renders/` | pictures and animations |

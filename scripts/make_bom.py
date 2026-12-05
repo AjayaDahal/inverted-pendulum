@@ -24,6 +24,10 @@ drawer), and the fasteners are plain M3, M4 and M5 screws with M5 T-nuts for the
 print times are in [`tracker.md`](tracker.md); where each part goes, in [`DESIGN.md`](DESIGN.md).
 """
 
+def _fitted(sensor):
+    return ": the sensor on the machine" if P.SENSOR == sensor else " (the other sensor: not fitted)"
+
+
 VIT_NOTES = {
     "25 mm aluminium profile": "the frame as built: 4 posts, 2 top end bars, 2 bottom end bars, 2 long members, "
                                f"{P.EXT:g} mm square, one slot a face; {P.FRAME_L:.0f} x {P.FRAME_W:.0f} x "
@@ -32,13 +36,16 @@ VIT_NOTES = {
                 f"({P.ROD_SPACING - 2 * P.SC_SLOT:.0f}-{P.ROD_SPACING + 2 * P.SC_SLOT:.0f} fit)",
     "SK8 rod support": "on the top end bars, as built",
     "SC8UU bearing block": "under the carriage plate, 4 x M4 x 10 each",
-    "KP08 pillow block": "on the pivot bridge, in line, 70 mm apart",
-    "6 x 2.5 mm diametric magnet": "diametrically magnetised; most AS5600 boards come with one",
-    "AS5600 magnetic encoder board": "corner holes 18-26 mm apart",
+    "KP08 pillow block": f"on the pivot bridge, in line, 70 mm apart, 2 x {P.KP08['bolt']} x 16 each through their "
+                         f"{P.KP08['hole']:g} mm holes",
+    "6 x 2.5 mm diametric magnet": "diametrically magnetised; most AS5600 boards come with one"
+                                   + _fitted("as5600"),
+    "AS5600 magnetic encoder board": "corner holes 18-26 mm apart" + _fitted("as5600"),
     "optional: 600 P/R optical encoder": f"instead of the AS5600: {P.LPD3806['d']:.0f} mm body, "
-                                         f"{P.LPD3806['shaft']:.0f} mm shaft, M3 on a 28-32 mm circle",
+                                         f"{P.LPD3806['shaft']:.0f} mm shaft, M3 on a 28-32 mm circle"
+                                         + _fitted("encoder"),
     "NEMA 17 stepper": f"the owner's: 34 mm, {P.MOTOR['i_rated']:g} A a phase, about {P.NEMA17['torque']:.2f} N m holding; "
-                       f"1/16 microstepping",
+                       f"shaft {P.NEMA17['shaft_len']:g} mm from its face (its data sheet: measure it); 1/16 microstepping",
     "mechanical endstop": f"single -x origin lever switch on a {P.ENDSTOP['pcb'][0]:.2f} x {P.ENDSTOP['pcb'][1]:.2f} mm board, "
                           f"holes {P.ENDSTOP['hole_dy']:.2f} mm apart (+x guarded by step counter)",
     "stepper driver carrier (A4988 / DRV8825)": f"step/dir driver (TMC2209, A4988 or DRV8825) set to {P.DRIVE['i_set']:g} A peak, "
@@ -51,14 +58,14 @@ EXTRA = """
 
 - 4 x M2.5 x 6 self-tapping screws (or M3) for the AS5600 board on its adapter.
 - M3 screws or standoffs for the driver carrier and the controller on the tray (their slots take M3).
-- Optical-encoder option: 3 x M3 x 6 into the encoder's face.
+{OPTION}
 - CA glue (pulley flanges, the magnet in its cap), zip ties (sensor lead, tray), medium thread
   locker for the pulley's set screw (optional), a drop of grease or oil for the idler's sleeve.
 - A 47-100 uF electrolytic capacitor across the driver's motor supply, if the carrier has none.
 - Arduino IDE (or arduino-cli) with the FastAccelStepper library, to load `firmware/pendulum`.
 
-**To confirm before printing:** that the drawer holds the {TNUTS} T-nuts and the {AXLE} idler
-axle.
+**To confirm before printing:** that the drawer holds the {TNUTS} T-nuts, the {AXLE} idler
+axle and the {KP} screws and nuts for the KP08s.
 """
 
 
@@ -120,6 +127,20 @@ def fasteners():
     return rows, total, len(tnuts)
 
 
+def option_line():
+    """The fitted sensor's screws that the drawn set leaves out (hardware.option_bolts)."""
+    opt = H.option_bolts()
+    if not opt:
+        return ("- Optical-encoder option: 2 x M3 x 8 through the tower into the encoder's face, 2 x M3 x 8 and nuts "
+                "in the coupler.")
+    enc = [b for b in opt if b["part"] != "coupler"]
+    cpl = [b for b in opt if b["part"] == "coupler"]
+    return (f"- The optical encoder (fitted): {len(enc)} x {enc[0]['size']} x {enc[0]['length']:.0f} through the tower into "
+            f"its face (not x 6: the tower is {P.TOWER_T:g} mm thick; its lowest hole is level with the bridge's top "
+            f"face and takes no screw), and {len(cpl)} x {cpl[0]['size']} x {cpl[0]['length']:.0f} with nuts in the "
+            f"coupler, snug. The screws listed above for `magnet_cap` and `as5600_mount` are the AS5600's.")
+
+
 def render():
     n_parts = len(S.PARTS)
     n_copies = sum(len(s["copies"]) for s in S.PARTS.values())
@@ -129,7 +150,8 @@ def render():
            "\n## Bought parts (already on the machine)\n", *bought(),
            f"\n## Fasteners\n\n{total} pieces, each checked by the gate for length against what it clamps "
            f"(`scripts/hardware.py`, check `bolts`).\n", *frows,
-           EXTRA.replace("{TNUTS}", str(n_tnuts)).replace("{AXLE}", f"M{P.AXLE_D:g} x 50")]
+           EXTRA.replace("{TNUTS}", str(n_tnuts)).replace("{AXLE}", f"M{P.AXLE_D:g} x 50")
+           .replace("{KP}", f"4 {P.KP08['bolt']} x 16").replace("{OPTION}", option_line())]
     return "\n".join(out)
 
 

@@ -11,18 +11,18 @@ frame's footprint.
 |---|---|
 | Frame (yours) | 686 × 193 × 319 mm high (your tape and photos), all of 25.5 mm square profile, one slot a face (your calipers) |
 | Rails (yours) | 2 × 8 mm rods (675 mm or longer) on SK8 supports, 114 mm apart (calipers), axes 339 mm above the desk |
-| Carriage | 4 × SC8UU under a 150 × 160 × 8 mm printed plate; 0.90 kg moving, belt and spinning parts included |
+| Carriage | 4 × SC8UU under a 150 × 160 × 8 mm printed plate; 1.05 kg moving, belt, spinning parts and the optical encoder included |
 | Travel | ±238 mm to the bumpers (477 mm), −x origin switch trips at −234, firmware keeps to ±228 |
 | Belt | yours: HTD 8M, 20 mm, a closed loop of 175 teeth (1400 mm: your count, and its stamp); both pulleys 20 teeth (pitch Ø 50.93 mm, 160 mm per turn), axles 242 mm up, 620 mm apart |
 | Belt length | the axles' spacing follows `BELT_TEETH`; the tensioner then takes 1380–1420 mm (±2.5 teeth); a loop over about 1480 mm (185 teeth) cannot fit inside the end frames |
-| Motor | your NEMA 17 (34 mm, 0.8 A a phase) at 1.0 A peak and 19 V: 9.0 N at the cart up to 0.6 m/s, 6.8 N at 0.8 (torque-speed model), 80 % of it relied on; 20.0 steps/mm at 1/16 microstep |
+| Motor | your NEMA 17 (34 mm, 0.8 A a phase; a coil's resistance to confirm which of two it is) at 1.0 A peak and 19 V: 9.0 N at the cart up to 0.6 m/s, 6.8 N at 0.8 (torque-speed model), 80 % of it relied on; 20.0 steps/mm at 1/16 microstep |
 | Friction | rails 0.8 N, belt 0.3 N, greased idler 0.7 N at 15 N belt tension: 1.8 N at the cart; pivot: goal 0.5 mN m |
 | Pivot | printed 7.9 × 115 mm PLA shaft (a flat for the set screws) in 2 × KP08, 70 mm apart, axis 385 mm up; the arm turns 8 mm in front of the frame |
-| Pendulum | 20 × 10 mm PLA arm, 300 mm from the axis to the tip; 73 g turning, CG 106 mm out, 1.71 × 10⁻³ kg m² about the axis |
-| Sensor | AS5600 (12 bit) with a diametric magnet held 5 mm off the shaft's end, or a 600 P/R optical encoder |
-| Control (model) | kick, swing-up, catch, LQR with integral action: upright in 3.6 s (≤ 6.0 s over 48 robustness runs), cart within ±191 mm; balanced, it hunts 0.1° at the pivot's goal friction |
-| Firmware | `firmware/pendulum`: Arduino Uno / Nano or ESP32, FastAccelStepper, 200 Hz (`USE_ENCODER 1`, `SINGLE_SWITCH 1`) |
-| Prints | 22 part files, 7 plates, no supports: PLA 367 g / 14.4 h, PETG 234 g / 9.6 h; only the parts you still need: `3mf/to_print_kobra_s1.3mf` |
+| Pendulum | 20 × 10 mm PLA arm, 300 mm from the axis to the tip; 75 g turning (the encoder's coupler on the shaft), CG 103 mm out, 1.71 × 10⁻³ kg m² about the axis |
+| Sensor | a 600 P/R optical encoder on a printed coupler (the one fitted: `params.SENSOR`), or an AS5600 (12 bit) with a diametric magnet held 5 mm off the shaft's end |
+| Control (model) | kick, swing-up, catch, LQR with integral action: upright in 3.6 s (≤ 6.0 s over 48 robustness runs), cart within ±188 mm; balanced, it hunts 0.1° at the pivot's goal friction |
+| Firmware | `firmware/pendulum`: Arduino Uno / Nano or ESP32, FastAccelStepper 2.0.2, 200 Hz (`USE_ENCODER 1`, `SINGLE_SWITCH 1`) |
+| Prints | 22 part files, 7 plates, no supports: PLA 367 g / 14.4 h, PETG 235 g / 9.6 h; only the parts you still need (the motor pulley again, a flange, the switch block): `3mf/to_print_kobra_s1.3mf` |
 
 ## Measure first
 
@@ -31,7 +31,9 @@ and the belt; you counted the belt's teeth, taped the frame's height and put cal
 profile and the SC8UU's holes. If any of it changes, put it in `scripts/params.py`, then run
 `python scripts/build_all.py`; the gate re-checks every clearance. The rows marked *not measured*
 are catalogue or typical sizes: measure them before printing the parts that bolt to them
-(REPORT.md, R13):
+(REPORT.md, R13). On 2026-12-04 each was checked against its maker's drawing (REPORT.md, "The
+bought parts against their makers' drawings"): three were wrong (the motor's shaft, the KP08s'
+bolts, the motor's threads); `tracker.md`, "Measure before printing", is the list to tick:
 
 | Name | What | Now | Source, and the slack in the design |
 |---|---|---|---|
@@ -40,19 +42,21 @@ are catalogue or typical sizes: measure them before printing the parts that bolt
 | `FRAME_L` | length between the end frames' outer faces | 686 | tape; the stops and switches follow it |
 | `FRAME_W` | width across the posts' outer faces | 193 | tape; bridge slides ±10 mm: 173–213 wide fit |
 | `EXT`, `SLOT` | the profile; its slots' opening | 25.5 square, 5.9 | your calipers (2026-11-11); the saddles and the slot keys follow them |
-| — | the slot's lip (face to its underside) and depth (face to its floor); your T-nuts' thickness | about 2, 7, 4 | not measured: they set each M5's length (× 10 in the saddles, the tray and the clips, × 12 in the switch blocks). Too long, and it stops on the slot's floor before it clamps |
+| `SLOT_LIP`, `SLOT_DEPTH`, `TNUT_T` | the slot's lip (face to its underside) and depth (face to its floor); your T-nuts' thickness | 2, 6, 4 | not measured: they set each M5's length (× 10 in the saddles, the tray and the clips, × 12 in the switch block). Too long, and it stops on the slot's floor before it clamps: the gate now fails such a screw (REPORT.md, Q8) |
 | `BRACKET` | the top corner brackets' legs, along the end bars and down the posts | 25 × 25 | yours (2026-11-13): the motor saddle ends `BRACKET_CLEAR` (2 mm) short of them, 27 mm from the post |
 | `X_SK8_IN` | the SK8s' inner faces apart, along a rod | 646.5 | from the frame, not measured: the bumpers sit against them, and the stops and switches follow |
 | `ROD_SPACING` | rod centre to rod centre | 114 | calipers (122 over the rods' outer faces); SC8UU holes slotted ±8 mm: 98–130 fit |
 | `ROD_L` | rod length | 675 | at least this, to reach through both SK8s |
-| `BELT` | pitch and width; thickness over the teeth | HTD 8M, 20; 5.6 | calipers: 20.0–20.6 mm wide; its teeth 8 mm apart. The thickness is catalogue, not measured (the clamp's jaw takes up 0.6) |
+| `BELT` | pitch and width; thickness over the teeth | HTD 8M, 20; 5.6 | calipers: 20.0–20.6 mm wide; its teeth 8 mm apart. The thickness is not measured: an HTD 8M's catalogue gives 6.0 (5.6 is a GT2's); the clamp's jaw takes 5.0–6.2 (REPORT.md, Q15) |
 | `SC8UU` | one block's screw holes, centre to centre: along the rod, across it | 18.3, 23.8 (M4) | your calipers (2026-11-11): the catalogue's 18 × 24 within 0.3 mm. `carriage_plate`: fixed along the rod, ±8 mm across |
 | `SC8UU` | how deep its M4 thread goes (screw an M4 into a bare block until it stops; 10 minus what still shows) | 4 | not measured: the old 6 mm plate's M4 × 10 went this deep and held. The plate's counterbores are 2 mm so the screws go no deeper (REPORT.md, R15) |
-| `SK8`, `SC8UU` | rod centre above the end bar's top; the block's top face above the rod centre | 20, 11 | catalogue, not measured; they set the plate's height, so where the clamp's jaw meets the belt |
-| `NEMA17` | the motor's body, face to back; its shaft from the face (not the boss); across the shaft's flat | 40; 24; 4.5 | catalogue, not measured: the post's inner face is 50.5 behind the motor's face; a round shaft does not go into the pulley's D bore |
-| `KP08` | bolt holes centre to centre; base to shaft centre; width along the shaft, collar included | 42, 15, 19 | catalogue, not measured. `pivot_bridge`: fixed M5 holes, the KP08's own slotted feet take a little; the AS5600 wants the shaft on its chip within about 0.5 mm |
-| `ENDSTOP` | the limit-switch board's size and two holes, centre to centre; the roller's reach past the switch body at the click; its centre above the board's underside | 20.25 × 19.83, 14.37; 6; 7 | your calipers (board & pitch); roller/height catalogue. `switch_mount`: ±3 mm X-trim slots |
-| `AS5600` | the magnet's diameter and thickness | 6, 2.5 | catalogue, not measured: `magnet_cap`'s pocket |
+| `SK8`, `SC8UU` | rod centre above the end bar's top; the block's top face above the rod centre | 20, 11 | their makers' tables, not measured (on the machine: the plate's underside 31 mm above the end bar); they set the plate's height, so where the clamp's jaw meets the belt and the switch meets the plate |
+| `NEMA17` | the motor's shaft from its face (not the boss) to its tip; the flat's length from the tip, and across it; how deep its M3 threads go; its body, face to back | 20 ±1; 15, 4.5; 4; 34 (40 kept as room) | its sheet (42HB34F08AB-01), not measured. The pulley's set screw is placed from the shaft's length: drawn for 24 mm, it sat on the tip (REPORT.md, Q1). The screws' counterbores follow the threads' depth (Q4). A round shaft does not go into the pulley's D bore |
+| `MOTOR` | one coil's resistance, the motor unplugged | 6.8 Ω in the model (its class, on the weak side); 5.75 by its sheet | not measured: about 2.2 Ω is a 1.33 A motor sold under the same label, with half the force at Vref 1.0 V (REPORT.md, Q3) |
+| `KP08` | bolt holes centre to centre, and their diameter; base to shaft centre; width along the shaft, collar included | 42, 4.8 (for M4); 15; 19 | its maker's table, not measured; some are 18 high. `pivot_bridge`: fixed M4 holes (they were M5, which the feet do not take: REPORT.md, Q2); the AS5600 wants the shaft within 0.25 mm of its chip's centre |
+| `ENDSTOP` | the limit-switch board's size and two holes, centre to centre; the lever's tip from the switch's body at the click | 20.25 × 19.83, 14.37; 5.5 | your calipers (board & pitch); the click point is not measured. `switch_mount`: ±3 mm X-trim slots |
+| `LPD3806` | the optical encoder: its body; its boss; its shaft; the circle its M3 holes are on | 38; 20 × 5; 6 × 13; 28–32 | its maker's listing, not measured: the tower's window and slots, the coupler's bore (REPORT.md, Q7, Q22) |
+| `AS5600` | the magnet's diameter and thickness | 6, 2.5 | catalogue, not measured: `magnet_cap`'s pocket (only if the AS5600 is fitted) |
 
 ## How the belt runs now
 
@@ -69,19 +73,25 @@ frame's centre line, near where yours were.
 of its side faces (two M5 + T-nuts each, in its one slot) and a web under it, reaching in to the
 motor; it ends 27 mm from the back post, 2 mm short of your 25 mm corner bracket. The motor
 hangs under the web, its
-face on a 7 mm plate with the four M3 heads sunk 3.2 mm so the pulley's back flange (1 mm away)
-clears them, between two side walls and on a floor: it cannot twist under belt pull. The shaft
-points forward to the pulley; the body sits behind (+y), clear of the carriage.
+face on a 7 mm plate with the four M3 × 8 heads sunk 2.8 mm, between two side walls and on a
+floor: it cannot twist under belt pull. The screws reach 3.8 mm into the motor, whose threads are
+4 mm deep by its sheet (sunk 3.2 mm, as first drawn, they stopped on the threads' end before they
+clamped it: REPORT.md, Q4); their heads stand 0.2 mm proud, 0.8 mm from the pulley's back flange.
+The shaft points forward to the pulley; the body sits behind (+y), clear of the carriage.
 
 **Pulleys** (`motor_pulley`, `idler_pulley`, PETG). 20 teeth, HTD 8M grooves (circular, 3.5 mm deep),
 22 mm toothed width for the 20 mm belt, a 30 mm flange printed on each and a second flange
 (`pulley_flange`) pressed on the front boss after assembly, so the belt has a flange on both sides
-with 1 mm to spare. The motor pulley has a D bore whose flat faces a radial M3 × 12 set screw: its
-head is sunk below the teeth, its nut captive in a slot under the front flange. Tighten it before
-pressing the flange on. The idler turns on `idler_sleeve`.
+with 1 mm to spare. The motor pulley has a D bore whose flat faces a radial M3 × 12 set screw,
+7 mm from the pulley's back face: the motor's shaft is 20 mm long by its sheet and ends 12 mm
+inside the pulley, and the screw must bear on the flat with its whole end, 4 mm or more from the
+tip (drawn for a 24 mm shaft it sat on the tip: REPORT.md, Q1). Its head is sunk below the teeth;
+its nut drops into a slot from the back face, the motor's side. Tighten it before pressing the
+front flange on. The idler turns on `idler_sleeve`.
 
 **Idler end** (`idler_mount`, `idler_slider` × 2, PETG). The same saddle on the +x top end bar,
-bolted through its outer cheek only (four M5 into T-nuts in the bar's outer slots). Its web reaches
+bolted through its outer cheek only (two M5 into T-nuts in the bar's outer slot; the belt pulls
+that cheek onto the bar). Its web reaches
 in 29 mm to two cheeks either side of the idler, held by a 45° gusset from the saddle's inner
 cheek, so the web prints (upside down) without supports. Each cheek has a window in which a slider
 runs along x (its lower edge, printed last as a 32 mm bridge, has 1 mm of room for the bridge's
@@ -127,7 +137,8 @@ SC8UU blocks stop on the bumpers first.
   rods, then tighten). Four M5 nuts in pockets underneath take the bridge; four M3 counterbores take
   the clamp. Two zip-tie bridges at the back edge hold the sensor lead. It is nearly square: the
   lines engraved in its top face go over the rods and its arrow points to the front.
-- `pivot_bridge` (PLA): carries both KP08s in line (4 × M5 × 16, nuts in pockets underneath), the
+- `pivot_bridge` (PLA): carries both KP08s in line (4 × M4 × 16 through their 4.8 mm holes, M4 nuts
+  in pockets underneath; a bridge printed before 2026-12-04 has M5 pockets: REPORT.md, Q2), the
   front one over the plate's front edge. Its side flanges are slotted ±10 mm (4 × M5 × 20): slide it
   until the arm turns 8 mm in front of the frame's front face. At its back end the 5 mm **sensor
   tower** stands on the shaft's axis.
@@ -149,13 +160,17 @@ SC8UU blocks stop on the bumpers first.
   (y −118 to −100) and the tip clears the desk by 83 mm when it hangs (gate: `pendulum`).
 - **Pivot friction** decides how still it balances. While the pivot's bearings stick, the pendulum
   moves with the cart, so a balanced pendulum hunts once the pivot's friction passes about
-  0.5 mN m: 0.9° and 15 mm peak to peak at 1 mN m, 4° and 87 mm at 2.5 (REPORT.md, P16). The
+  0.5 mN m: 1.0° and 20 mm peak to peak at 1 mN m, 4.4° and 101 mm at 2.5 (REPORT.md, P16). The
   swing-up copes with up to 2.5 mN m; the goal is 0.5 mN m (0.1°, 2 mm). Two KP08 inserts with
-  rubber seals are often 1-2 mN m, so before the first run:
+  rubber seals are often 1-2 mN m, and the optical encoder's own bearings take up to 1.5 mN m by
+  its maker (REPORT.md, Q7: the `f` test with the coupler on and off tells its share), so before
+  the first run:
   - free the inserts: pry the seals off (a small screwdriver under the lip), wash the grease out
     with isopropyl alcohol, one drop of light oil;
-  - loosen the KP08 bolts and re-tighten them with the shaft turning (the two blocks in line);
-    the set screws must not push the shaft off-centre;
+  - loosen the KP08 bolts and re-tighten them with the shaft turning (the two blocks in line, and
+    the encoder's coupler on: its shaft takes 10 N across at most); the set screws must not push
+    the shaft off-centre: each insert has two, and only the one facing the shaft's flat is
+    tightened, the other turned in until it touches;
   - measure with the firmware's `f` test (lift the pendulum 30-40°, let go): it prints the
     friction and the hunting to expect, and re-centres hanging on the true vertical. By eye,
     0.5 mN m is about 20 full swings from 30° before it stops; 2.5 mN m, 4.
@@ -167,28 +182,34 @@ SC8UU blocks stop on the bumpers first.
 
 <img src="renders/09_sensor.png" alt="Sensor tower: the AS5600 board on its adapter, facing the magnet cap on the shaft's end">
 
-**AS5600 (default).** `magnet_cap` (PETG) goes on the shaft's back end (M3 × 8 set screw, on the
+**AS5600 (the design's first choice; not the one fitted).** `magnet_cap` (PETG) goes on the shaft's back end (M3 × 8 set screw, on the
 shaft's flat) with the 6 × 2.5 mm diametric magnet glued in its pocket, on the axis, 5 mm of
 plastic away from the shaft's end: that matters with a steel shaft, whose steel close behind the
 magnet pulls its field in, and the reading gets weaker and less linear (REPORT.md, P7); the
 printed shaft does not. `as5600_mount` (PLA) bolts to the
 tower's front face (2 × M3 × 12, nuts in the tower's back) and carries the board on four raised,
 slotted pads (M2.5 self-tapping, or M3, in the board's corner holes, 18–26 mm apart), chip
-towards the magnet, 1.5 mm air gap. Solder its header facing forward (or use the side pads), and
+towards the magnet, 1.5 mm air gap (0.5 to 3 by its data sheet), the shaft's axis within 0.25 mm
+of the chip's centre. Solder its header facing forward (or use the side pads), and
 tie its DIR pin to GND: left floating on some boards, it flips the angle's direction at random.
 
-**600 P/R optical encoder (option).** Leave out the cap and the adapter; bolt the encoder to the
-tower's back face (3 × M3 into its holes on a 28–32 mm circle, its boss through the tower's
-window) and join the shafts with `coupler` (PETG, slotted beam coupling: it takes up the
-misalignment between the KP08s and the encoder's bearings). The viewer's "optical encoder" button
-shows it.
+**600 P/R optical encoder (the one fitted: `params.SENSOR`).** Leave out the cap and the adapter;
+bolt the encoder to the tower's back face (2 × M3 × 8 into its two upper holes on a 28–32 mm
+circle, its boss through the tower's window; its third hole is level with the bridge's top face
+and takes no screw, and an M3 × 6 through the 5 mm tower would hold by two threads) and join the
+shafts with `coupler` (PETG, slotted beam coupling: it takes up the misalignment between the
+KP08s and the encoder's bearings). Its two M3 × 8 set screws go snug, no more: 1.1 to 1.7 mm
+of PETG holds each nut. Fit it with the KP08s' bolts loose and tighten those with the shaft turning. The
+encoder's bearings add their friction to the pivot's ("Pendulum"). The viewer's "600 P/R Encoder"
+switch shows it (on at load, since it is the sensor that is fitted); the gate checks the machine with it fitted, and the AS5600's parts as well.
 
 ## Travel ends and homing
 
 `rod_bumper` collars (4, PETG, M3 × 12 clamp) sit against the SK8s' inner faces (further in, if a
 short belt brings the pulleys in): the SC8UU blocks stop on them at ±238 mm. A single stationary
 `switch_mount` on the −x top end bar (one M5 × 12 into a T-nut, keyed in the bar's top slot,
-inboard of the SK8) holds your `20.25 × 19.83 mm` mechanical endstop (`14.37 mm` M3 hole pitch,
+inboard of the SK8: the nut is a drop-in one, or goes in past that SK8's own nuts with its two
+screws out; REPORT.md, Q11) holds your `20.25 × 19.83 mm` mechanical endstop (`14.37 mm` M3 hole pitch,
 ±3 mm X-trim slots) level with the plate; its roller trips at −234 mm, leaving 1.55 mm outboard
 clearance to the switch body at the −238 mm hard stop.
 
@@ -198,8 +219,9 @@ both ends to ±228 mm using the step counter (`CFG_X_SOFT`).
 
 ## Control
 
-The model (`scripts/sim.py`) is the cart-pole of this machine: cart 0.68 kg + belt 0.18 kg + motor
-rotor and pulleys 0.03 kg reflected = 0.90 kg; pendulum 73 g with its CG 106 mm from the axis and
+The model (`scripts/sim.py`) is the cart-pole of this machine: cart 0.84 kg (the optical encoder's
+100 g and the blocks at their makers' weights on it: REPORT.md, Q5) + belt 0.18 kg + motor
+rotor and pulleys 0.03 kg reflected = 1.05 kg; pendulum 75 g with its CG 103 mm from the axis and
 1.71 × 10⁻³ kg m² about it (sliced masses, screws). Natural frequency 6.7 rad/s. The
 firmware runs the same controller (`firmware/pendulum/controller.h`, line for line: the gate
 replays simulated runs through it and requires the same commands).
@@ -208,8 +230,9 @@ replays simulated runs through it and requires the same commands).
   not force: the force each run needs (the motion plus 1.8 N of friction at the cart) is checked
   at every step against the motor's torque-speed curve at 1.0 A and 19 V (9.0 N up to 0.6 m/s,
   6.8 N at 0.8: this motor's winding sheds current above 0.6 m/s), 80 % of it relied on. The
-  margin never falls below 0.84 N. The firmware's `p` test checks the real drive against that
-  ("Electronics and firmware").
+  runs need 5.1 N at most, and the margin never falls below 0.30 N (0.84 N on the lighter cart
+  the model had until 2026-12-04; the controller is the same). The firmware's `p` test checks the
+  real drive against that ("Electronics and firmware").
 - **Start:** when the pendulum has rested near hanging for 0.25 s, a kick: 2.6 m/s² for 100 ms
   one way, then the other.
 - **Swing-up:** the cart's speed is set to
@@ -233,20 +256,23 @@ replays simulated runs through it and requires the same commands).
   command ripples while it balances (about 1.2 m/s² RMS, 5.5 N peak to peak at the belt): a hum,
   inside the force budget (the plot below).
 - **Pivot friction:** balanced, the pivot's stick-slip makes the pendulum hunt once its friction
-  passes about 0.5 mN m: 0.1° and 2 mm peak to peak at 0.5 mN m, 1.0° and 19 mm at 1, 4.4° and
-  102 mm at 2.5. Stiff angle and speed gains put that onset late (the first controller hunted
+  passes about 0.5 mN m: 0.1° and 2 mm peak to peak at 0.5 mN m, 1.0° and 20 mm at 1, 4.4° and
+  101 mm at 2.5. Stiff angle and speed gains put that onset late (the first controller hunted
   1.2°, 2.8° and 7.2° there); an observer and friction compensation hardly change it. The pivot
   has a goal, 0.5 mN m, the gate holds the hunting there to 1° and 15 mm, and the firmware's `f`
   test measures the real pivot ("Pendulum"): 1.14 mN m on the machine so far, so about 1.4° and
-  26 mm of hunting until the pivot is freed.
-- **Result:** from hanging still at the goal friction, upright in 3.6 s, the cart within ±146 mm.
+  27 mm of hunting until the pivot is freed.
+- **Result:** from hanging still at the goal friction, upright in 3.6 s, the cart within ±147 mm.
   It must work on 48 robustness runs: pendulum mass and inertia ±20 %, CG ±15 %, cart +20 %; delay
   from the angle reading to the motor 8–20 ms; pivot friction 0–2.5 mN m; upright error ±1°;
   AS5600 or the 600 P/R encoder; each run from hanging still, with a 0.7 rad/s push once it
-  balances. Every run swings up by 6.0 s, holds and recovers, the cart within ±191 mm of ±228. On
-  3400 random scenarios none was tuned on (`scripts/check_unseen.py`), 3393 did: five never got
-  up and two took the cart to 217 mm, inside the soft limit. The 48 with the masses nudged by
-  0.5 % all pass, 23 times over. No candidate has passed every run of thousands (the controller
+  balances. Every run swings up by 6.0 s, holds and recovers, the cart within ±188 mm of ±228. On
+  3400 random scenarios none was tuned on (`scripts/check_unseen.py`; seeds 777, 999 and 4242,
+  1000 runs each, and 31337, 400), 3387 did: nine never got up, two needed up to 0.1 N more than
+  the 80 % of the motor's curve relied on, and two ended with the cart too far out (218 mm at
+  most, inside the soft limit) or the pendulum down. On the lighter cart the model had until
+  2026-12-04 it was 3392 of the same runs (REPORT.md, Q5). The 48 with the masses nudged by
+  0.5 % all pass, on the three nudged sets that script runs. No candidate has passed every run of thousands (the controller
   before this one: 998 of 1000, on the larger motor it assumed); one that passed two more runs was
   dropped for how one of its failures ended, the cart at 265 mm, past the soft limit.
 
@@ -274,16 +300,19 @@ a loose loop to the tray: allow 400 mm of slack for the full travel.
   screw and GND with the 19 V on: TMC2209 1.00 V (the volts read as peak amps; never above
   1.13 V); A4988 Vref = 8 × R_sense × 1.0 A, so 0.54 V with 0.068 Ω sense resistors and 0.80 V
   with 0.1 Ω (read yours); DRV8825 0.50 V. At 1.5 A, as this said for a larger motor, it runs
-  hot; below about 0.9 A it runs short of force (REPORT.md, P1, P18). A TMC2209 on its own starts
-  in StealthChop, the weaker of its two modes when the cart accelerates hard: if `p` (below)
-  loses steps, switch it to SpreadCycle ([pcb/README.md](pcb/README.md), `JP_MS3`).
+  hot; below about 0.9 A it runs short of force (REPORT.md, P1, P18). Measure one coil first, the
+  motor unplugged: about 5.8 Ω is that motor; about 2.2 Ω is a 1.33 A motor sold under the same
+  label, which has half the force at this Vref (REPORT.md, Q3). Run a TMC2209 in SpreadCycle
+  from the start ([pcb/README.md](pcb/README.md), `JP_MS3`): in StealthChop, the mode it starts
+  in on its own, a stall can make it switch a coil off until it is disabled and enabled again
+  (its data sheet; REPORT.md, Q12). The firmware does that before every homing and every run.
 - **Supply:** the 19 V laptop brick. At 12 V this motor loses force above about 0.3 m/s.
 - **Switches** wired normally closed: a broken wire then reads as pressed and stops the cart.
 - **Sensor lead:** SDA and SCL each twisted with a ground, away from the motor wires; over about
   30 cm, set `I2C_HZ` to 100000 at the top of `pendulum.ino`.
-- **Firmware:** `firmware/pendulum` (Arduino IDE or arduino-cli; library FastAccelStepper from the
-  Library Manager; or PlatformIO: `pio run -d firmware -e nano -t upload`, the boards in
-  `firmware/platformio.ini`). It builds for the Uno, Nano and ESP32. `config.h` is generated from this
+- **Firmware:** `firmware/pendulum` (Arduino IDE or arduino-cli; library FastAccelStepper 2.0.2
+  from the Library Manager; or PlatformIO, which pins that version: `pio run -d firmware -e nano
+  -t upload`, the boards in `firmware/platformio.ini`). It builds for the Uno, Nano and ESP32. `config.h` is generated from this
   design (`scripts/make_firmware.py`); your wiring and the two direction settings are at the top
   of `pendulum.ino`. An STM32 board does not run FastAccelStepper.
 
@@ -295,37 +324,46 @@ a loose loop to the tray: allow 400 mm of slack for the full travel.
    hand changes the counts smoothly; with an AS5600 (`USE_ENCODER 0`), magnet found, AGC
    mid-range. Any key stops the report.
 3. Clamp the frame to the desk (REPORT.md, P11). Pendulum hanging, nothing in its circle.
-4. `h`: homes slowly to the −x switch (bounded stroke; send `s` to abort). If it heads for +x
+4. `c`: with the pendulum hanging still: this is its zero, every session.
+5. `d`: nudges the cart 20 mm and back; it needs no homing. It checks the angle's direction (if
+   it is reversed it says so, set `ANGLE_SIGN` to -1, and uses the right one until reset) and
+   prints `nudge swing ... deg; a cart that follows: 3.2-5.0 deg`: the pendulum is the cart's
+   accelerometer, and a stepper has no other feedback. Under half the lower figure the cart does
+   not follow: find out why before going on (REPORT.md, "Bench procedure for P18").
+6. `h`: homes slowly to the −x switch (bounded stroke; send `s` to abort). If it heads for +x
    instead, send `s` to stop and set `DIR_HIGH_MOVES_PLUS` to false. It stops at x = 0, the
    middle: 234 mm from where the switch clicked. Measure that once with a ruler: half of it (or a
    quarter, or twice) means the driver is not at 1/16 microstepping (a jumper not making contact).
    Every later `h` prints `steps lost`: how far the cart was from where the steps put it. Over
    1 mm, the motor lost steps since the last homing.
-5. `p`: the drive test. A stroke each way at 60, 80, 100 and 120 % of the run's acceleration, up
+7. `p`: the drive test. A stroke each way at 60, 80, 100 and 120 % of the run's acceleration, up
    to its top speed, a homing after each (about a minute in all). `steps lost: 0.0 mm` after every one: the
    drive gives what the model counts on (the 100 % stroke takes about the force of a run's hardest
    moment, the 120 % one the reserve). Steps lost at 100 % or below: `r` cannot work, and no
    controller setting makes it. Then, in this order: Vref (above), the TMC2209's mode, the pulley's
    set screw on the motor shaft's flat, the belt's tension, every joint in the motor leads.
-6. `c`: with the pendulum hanging still: this is its zero, every session.
-7. `d`: nudges the cart and checks the angle's direction; if it is reversed it says so (set
-   `ANGLE_SIGN` to -1) and uses the right one until reset.
 8. `f`: lift the pendulum 30-40° and let go. It prints the pivot's friction (goal 0.5 mN m) and the
    hunting to expect, and re-centres hanging on the true vertical. Over 2.5 mN m, free the pivot
    first ("Pendulum").
 9. `r`: kicks, swings up and balances. `s` stops; `t` streams telemetry (ms, x mm, v mm/s, angle,
    command, mode) to plot. It stops by itself on a limit switch or past the soft limit (home again
-   after either), or when the sensor fails to answer.
+   after either), when the sensor fails to answer, or when a kick from rest leaves the pendulum
+   where it hung (`FAULT: a kick, and no swing: the cart is not moving (d)`: the drive has died,
+   and `d` shows it; REPORT.md, Q13).
 
 ## Assembly order
 
 1. **Print** `petg_1_belt_drive` (the frame is measured, above) and check the saddles on the bars.
 2. **Motor end.** Drop four T-nuts into the −x top end bar's side slots, slide the saddle up under
-   the bar, bolt it (M5 × 10). Motor into the U from behind, four M3 × 8 from the front.
-3. **Motor pulley.** M3 nut into its slot, pulley onto the shaft with the screw on the flat, axles
-   flush; tighten. Leave its front flange off: the closed belt goes on over the front first.
-4. **Idler end.** Four T-nuts into the +x top end bar's outer face, the saddle up under the bar,
-   four M5 × 10 through its outer cheek. Sliders into the cheeks' windows, tension screws
+   the bar, bolt it (M5 × 10). Motor into the U from behind, four M3 × 8 from the front: they
+   must clamp the motor before they stop in its threads (try to rock it).
+3. **Motor pulley.** M3 nut into its slot from the back face, pushed to the slot's end, and the
+   set screw started in it: once the pulley is on the shaft the nut is out of reach, so later
+   loosen that screw, never take it out. Pulley onto the shaft with the screw on the flat, its
+   back flange 1 mm from the mount's plate (the shaft then ends 12 mm inside it); tighten. Leave
+   its front flange off: the closed belt goes on over the front first.
+4. **Idler end.** Two T-nuts into the +x top end bar's outer face, the saddle up under the bar,
+   two M5 × 10 through its outer cheek. Sliders into the cheeks' windows, tension screws
    in from the lugs a few turns only, so the sliders sit fully in (the most slack). Idler: sleeve
    into the pulley, front flange on. Leave the axle out: the belt must go round the pulley first.
 5. **Carriage.** SC8UU blocks on the rods; plate on them, its engraved lines over the rods and its
@@ -343,12 +381,14 @@ a loose loop to the tray: allow 400 mm of slack for the full travel.
    into the clamp's channel, teeth in the seats, jaw up from below (4 × M3 × 12). An open belt:
    both ends in the channel.
 7. **Tension** (above).
-8. **Pivot.** M5 nuts into the bridge's pockets; KP08s on (M5 × 16); bridge on the plate (M5 × 20,
-   washers), slid so the arm will turn 8 mm in front of the frame. Shaft through both KP08s from the
-   front, hub on its front end, magnet cap on its back end; turn the shaft until the KP08s' set
-   screws face its flat and tighten them, the cap's set screw on the flat too, then the hub's pinch
-   screw. Arm into
-   the hub (2 × M3 × 20), tip on.
-9. **Sensor.** AS5600 on the adapter, adapter on the tower, 1.5 mm from the magnet. Free the pivot
-   ("Pendulum", pivot friction).
+8. **Pivot.** M4 nuts into the bridge's pockets; KP08s on (M4 × 16, loose); bridge on the plate
+   (M5 × 20, washers), slid so the arm will turn 8 mm in front of the frame. Shaft through both
+   KP08s from the front, hub on its front end, the coupler (or the magnet cap) on its back end;
+   turn the shaft until one set screw of each KP08 faces its flat and tighten that one, the other
+   only until it touches; the coupler's (or the cap's) set screw on the flat too, then the hub's
+   pinch screw. Arm into the hub (2 × M3 × 20), tip on.
+9. **Sensor.** The encoder on the tower's back face (2 × M3 × 8), its shaft in the coupler, set
+   screws snug; then the KP08s' bolts, tightened with the shaft turning. (Or the AS5600 on the
+   adapter, adapter on the tower, 1.5 mm from the magnet.) Free the pivot ("Pendulum", pivot
+   friction).
 10. **Switches, tray, clips, leads.** Then the first power-on ("Electronics and firmware").

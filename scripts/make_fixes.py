@@ -7,13 +7,21 @@ clamps the plate, which then slides (REPORT.md, R15). One shim under each head, 
 counterbore's slot, leaves 3.8 mm in the block; the slot in the shim lets the screw sit anywhere
 along the plate's slot. Twenty on one PLA bed: one per screw and four spare.
 
-Run: python scripts/make_fixes.py
+tray_spacers_pla: the electronics tray printed before 2026-12-04 has its two M5 heads sunk 2.8 mm
+into its upright wall, so an M5 x 10 reaches 8 mm into the long member's slot, some 6 mm deep, and
+stops on its floor before it clamps the tray (REPORT.md, Q8). One ring in each counterbore, under
+the head, brings the head level with the wall's face: the screw then reaches 5.2 mm. Four on one
+PLA bed: two and two spare. (An M5 x 8 does the same without a ring.)
+
+Run: python scripts/make_fixes.py [sc8uu_shims_pla | tray_spacers_pla ...]   (no name: all)
 """
 import glob
 import hashlib
 import os
 import shutil
 import tempfile
+
+import sys
 
 import cad
 import geom as G
@@ -31,6 +39,15 @@ def sc8uu_shim():
     r_in = P.D_M4 / 2 + 0.05              # 2.3: the plate's 4.5 mm slot, a little open for the print
     s = P.SC_SLOT
     return cad.slot_z(r_out, 0, -s, 0, s, 0, SHIM_T) - cad.slot_z(r_in, 0, -s, 0, s, -1, SHIM_T + 1)
+
+
+TRAY_CB = 2.8                             # the printed tray's M5 counterbores: its wall 4.8, 2.0 left under the head
+
+
+def tray_spacer():
+    """Ring for one of the printed tray's counterbores (8.9 mm wide, TRAY_CB deep): the M5's head then sits level
+    with the wall's face."""
+    return cad.cyl_z(P.HEAD["M5"][0] / 2, 0, 0, 0, TRAY_CB) - cad.cyl_z(P.D_M5 / 2, 0, 0, -1, TRAY_CB + 1)
 
 
 def _slice(stls, gcode, project, stamp):
@@ -57,30 +74,55 @@ def _slice(stls, gcode, project, stamp):
         f.write(f"{SA.STAMP}{stamp}\n")
 
 
-def main():
-    os.makedirs(OUT, exist_ok=True)
-    stl = os.path.join(OUT, "sc8uu_shim.stl")
-    cad.export(sc8uu_shim(), stl)
+def _bed(name, solid, copies, cols, pitch):
+    """One fix: its STL, `copies` of it on a PLA bed, the 3MF and its G-code. Returns (grams, minutes)."""
+    stl = os.path.join(OUT, name + ".stl")
+    cad.export(solid, stl)
     tris = G.read_stl(stl)
     cx, cy = SA.bed_centre()
-    rows = (COPIES + COLS - 1) // COLS
+    rows = (copies + cols - 1) // cols
+    plural = name + "s"
     with tempfile.TemporaryDirectory() as tmp:
         stls = []
-        for k in range(COPIES):
-            dx = (k % COLS - (COLS - 1) / 2) * PITCH[0]
-            dy = (k // COLS - (rows - 1) / 2) * PITCH[1]
-            path = os.path.join(tmp, f"sc8uu_shim_{k + 1}.stl")
+        for k in range(copies):
+            dx = (k % cols - (cols - 1) / 2) * pitch[0]
+            dy = (k // cols - (rows - 1) / 2) * pitch[1]
+            path = os.path.join(tmp, f"{name}_{k + 1}.stl")
             G.write_stl(path, G.transform(tris, None, (cx + dx, cy + dy, 0.0)))
             stls.append(path)
         with open(stl, "rb") as f:
-            stamp = hashlib.sha256(f.read() + f"{COPIES}x{COLS}@{PITCH}".encode()).hexdigest()
-        gcode = os.path.join(OUT, "sc8uu_shims_pla.gcode")
+            stamp = hashlib.sha256(f.read() + f"{copies}x{cols}@{pitch}".encode()).hexdigest()
+        gcode = os.path.join(OUT, plural + "_pla.gcode")
         _slice(stls, gcode, os.path.splitext(gcode)[0] + ".3mf", stamp)
     g, mins, _ = SA.stats(gcode)
+    return g, mins
+
+
+def sc8uu_shims():
+    g, mins = _bed("sc8uu_shim", sc8uu_shim(), COPIES, COLS, PITCH)
     into = 10.0 - (P.PLATE_T - CB_PRINTED) - SHIM_T
     print(f"wrote fixes/sc8uu_shims_pla.3mf and .gcode: {COPIES} shims, {SHIM_T} mm, {g:.1f} g, {mins:.0f} min; "
           f"an M4 x 10 then goes {into:.1f} mm into the SC8UU (thread taken as {P.SC8UU['thread']:g})")
 
 
+def tray_spacers():
+    g, mins = _bed("tray_spacer", tray_spacer(), 4, 2, (16.0, 16.0))
+    wall = 4.8
+    print(f"wrote fixes/tray_spacers_pla.3mf and .gcode: 4 rings, {TRAY_CB} mm, {g:.1f} g, {mins:.0f} min; "
+          f"an M5 x 10 then reaches {10.0 - wall:.1f} mm into the slot (taken as {P.SLOT_DEPTH:g} deep), "
+          f"not {10.0 - (wall - TRAY_CB):.1f}")
+
+
+FIXES = {"sc8uu_shims_pla": sc8uu_shims, "tray_spacers_pla": tray_spacers}
+
+
+def main(names=None):
+    os.makedirs(OUT, exist_ok=True)
+    for name in names or FIXES:
+        if name not in FIXES:
+            sys.exit(f"no fix named {name}: {', '.join(FIXES)}")
+        FIXES[name]()
+
+
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:])

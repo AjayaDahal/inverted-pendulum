@@ -8,7 +8,7 @@ and 2 = PETG (orange), no prime tower, the PLA process with each PETG object car
 process changes (its infill). Parts that may not be needed (MAYBE) go on beds of their own, named
 so: print those only if you need them. The gate checks the written project (audit()).
 
-Edit HAVE, MAYBE and SENSOR below, then run: python scripts/make_to_print.py [--verify]
+Edit HAVE and MAYBE below (the sensor is params.SENSOR), then run: python scripts/make_to_print.py [--verify]
 --verify slices every bed of the project (plate names blanked: the CLI crashes on them) and the
 same bed again on its own with its material's own presets: both must give the same grams and the
 same bed and nozzle temperatures.
@@ -20,20 +20,25 @@ import zipfile
 
 import geom as G
 import make_projects as MP
+import params as P
 import plates as PT
 import slice_all as SA
 from make_print_ready import PARTS
 
 PATH = os.path.join(G.ROOT, "3mf", "to_print_kobra_s1.3mf")
 
-SENSOR = "encoder"                      # or "as5600": the coupler for the owner's 600 P/R optical encoder
-SENSOR_PARTS = {"as5600": ("magnet_cap", "as5600_mount"), "encoder": ("coupler",)}
-# parts already printed and fitted; only the new -x origin switch mount remains to print
-HAVE = {n: s["qty"] for n, s in PARTS.items() if n != "switch_mount"}
-# The owner's own idler pulley (20-tooth 8M, two flanges; photos of 2026-11-08) can replace these if
-# it measures at most 25.5 mm over its flanges and its bore is drilled out to 8.5 mm for the sleeve.
-MAYBE = {"idler_pulley": 1, "pulley_flange": 1}
-MAYBE_WHY = "only if your own idler pulley does not fit"
+SENSOR = P.SENSOR                       # the sensor on the machine: its parts are printed, the other's left out
+SENSOR_PARTS = P.SENSOR_PARTS
+# Still to print: the -x origin switch mount, and the motor pulley again with its front flange (the old one is
+# glued to the old pulley): its set screw sat on the tip of the motor's 20 mm shaft (REPORT.md, Q1). Everything
+# else is printed and fitted, the parts changed since and kept with a rework among them (pivot_bridge,
+# motor_mount, electronics_tray, cable_clip: REPORT.md, Q2, Q4, Q8, Q9).
+TO_PRINT = {"switch_mount": 1, "motor_pulley": 1, "pulley_flange": 1}
+HAVE = {n: s["qty"] - TO_PRINT.get(n, 0) for n, s in PARTS.items()}
+# Parts that may not be needed go on OPTION beds. None now: the printed idler pulley is fitted (the owner's own
+# 20-tooth 8M one could have replaced it).
+MAYBE = {}
+MAYBE_WHY = "only if needed"
 MATERIALS = ("petg", "pla")             # bed order: PETG first (the belt drive is test-fitted first), then PLA
 
 

@@ -101,12 +101,15 @@ def bolt_grams(b):
 
 def mass_model():
     """Masses (kg), the pendulum's CG distance and inertia about the pivot, and the cart's
-    effective mass (belt and spinning parts reflected to the cart)."""
+    effective mass (belt and spinning parts reflected to the cart). The angle sensor's parts are those
+    of the sensor on the machine (params.SENSOR): with the optical encoder, the coupler turns with the
+    shaft and the encoder rides on the cart (REPORT.md, Q5)."""
     import assembly as A
     import hardware as H
     zc = P.Z_SHAFT
+    encoder = P.SENSOR == "encoder"
     pend = dict(m=0.0, mz=0.0, J=0.0, parts={})
-    for name in ("pendulum_hub", "pendulum_arm", "pendulum_tip", "magnet_cap", "pivot_shaft"):
+    for name in ("pendulum_hub", "pendulum_arm", "pendulum_tip", "coupler" if encoder else "magnet_cap", "pivot_shaft"):
         grams, how = printed_grams(name)
         tris = G.read_stl(os.path.join(G.ASSEMBLY, name + ".stl"))
         vol, cen, m2 = A.mesh_props(tris)
@@ -116,7 +119,7 @@ def mass_model():
         pend["mz"] += grams / 1000.0 * (cen[2] - zc) / 1000.0
         pend["J"] += J
         pend["parts"][name] = dict(g=round(grams, 1), how=how)
-    for name, dens in (("magnet", 7.5),):
+    for name, dens in (() if encoder else (("magnet", 7.5),)):
         tris = G.read_stl(os.path.join(G.VITAMINS, name + ".stl"))
         vol, cen, m2 = A.mesh_props(tris)
         m = vol * dens / 1e6
@@ -125,18 +128,19 @@ def mass_model():
         pend["J"] += dens / 1e6 * (m2["xx"] + m2["zz"] - 2 * zc * cen[2] * vol + zc * zc * vol) * 1e-6
         pend["parts"][name] = dict(g=round(m * 1000, 1), how="magnet")
     cart = dict(m=0.0, parts={})
-    for b in H.bolts():
+    drawn = [b for b in H.bolts() if not (encoder and b["part"] in P.SENSOR_PARTS["as5600"])]
+    for b in drawn + H.option_bolts():
         g = bolt_grams(b) / 1000.0
-        if b["group"] == "pendulum":
+        if b["group"].startswith("pendulum"):
             p = np.array(b["p0"]) + np.array(b["u"]) * b["length"] / 2
             r2 = ((p[0]) ** 2 + (p[2] - zc) ** 2) * 1e-6
             pend["m"] += g
             pend["mz"] += g * (p[2] - zc) / 1000.0
             pend["J"] += g * r2
-        elif b["group"] == "cart":
+        elif b["group"].startswith("cart"):
             cart["m"] += g
     cart["parts"]["screws"] = round(cart["m"] * 1000, 1)
-    for name in ("carriage_plate", "pivot_bridge", "as5600_mount", "belt_clamp", "clamp_jaw"):
+    for name in ("carriage_plate", "pivot_bridge", "belt_clamp", "clamp_jaw") + (() if encoder else ("as5600_mount",)):
         grams, how = printed_grams(name)
         cart["m"] += grams / 1000.0
         cart["parts"][name] = dict(g=round(grams, 1), how=how)
